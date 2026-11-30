@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-11-30
+
+### Added
+- **DJ Sona Ultimate Remix**: Added the profile background (skin ID `37077`) to Sona's skin list and the background search.
+
+### Fixed
+- **Node.js 26 test compatibility**: Frontend tests now use jsdom's `localStorage`, restoring the CI and release test checks.
+
 ## [2.0.1] - 2026-10-11
 
 ### Added
