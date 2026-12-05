@@ -10,6 +10,7 @@ describe("useAnalytics", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -55,6 +56,27 @@ describe("useAnalytics", () => {
     // Advancing past the 5s timeout should not fire abort() on the already-failed request
     await vi.advanceTimersByTimeAsync(5000);
     expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+  });
+
+  it("aborts a pending heartbeat after five seconds", async () => {
+    let capturedSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        capturedSignal?.addEventListener("abort", () => reject(new Error("Aborted")));
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { unmount } = renderHook(() => useAnalytics());
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(capturedSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(capturedSignal?.aborted).toBe(true);
 
     unmount();
   });
