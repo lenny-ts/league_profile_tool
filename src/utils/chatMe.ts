@@ -20,9 +20,6 @@ function parseLolObject(chatRes: unknown): Record<string, unknown> {
         throw new Error('Failed to read current chat state from /lol-chat/v1/me');
     }
     const rawLol = (chatRes as { lol?: unknown }).lol;
-    if (rawLol === undefined || rawLol === null || rawLol === '') {
-        return {};
-    }
     const parsed: unknown = typeof rawLol === 'string' ? JSON.parse(rawLol) : rawLol;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('Invalid lol payload in /lol-chat/v1/me');

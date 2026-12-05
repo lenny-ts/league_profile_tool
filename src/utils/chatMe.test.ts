@@ -29,7 +29,7 @@ describe('patchChatLol', () => {
         });
     });
 
-    it('merges requested fields into an existing object lol payload and handles empty lol', async () => {
+    it('merges requested fields into an existing object lol payload and handles an empty object', async () => {
         const lcuRequest = vi.fn(async (method: string) => {
             if (method === 'GET') {
                 return { lol: { backgroundSkinId: '1001' } };
@@ -45,10 +45,18 @@ describe('patchChatLol', () => {
         expect(updated).toEqual({ backgroundSkinId: '1001', regalia: 'banner' });
         expect(lcuRequest).toHaveBeenCalledTimes(2);
 
-        const emptyReq = vi.fn(async (method: string) => (method === 'GET' ? {} : {}));
+        const emptyReq = vi.fn(async (method: string) => (method === 'GET' ? { lol: {} } : {}));
         const fromEmpty = await patchChatLol(emptyReq, (current) => ({ ...current, regalia: 'crest' }));
         expect(fromEmpty).toEqual({ regalia: 'crest' });
         expect(emptyReq).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects incomplete chat responses without issuing PUT', async () => {
+        for (const response of [{}, { status: 'success' }, { data: 'not JSON' }, { lol: null }, { lol: '' }]) {
+            const request = vi.fn(async () => response);
+            await expect(patchChatLol(request, (current) => ({ ...current, regalia: 'crest' }))).rejects.toThrow();
+            expect(request).toHaveBeenCalledTimes(1);
+        }
     });
 
     it('rejects without issuing PUT when GET fails', async () => {
