@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Last.fm profiles**: Malformed percent encoding in profile URLs no longer crashes the music settings.
+- **Analytics heartbeat**: Clear the request timeout after failed as well as successful requests.
 
 ### Changed
 - Updated frontend, Rust, and GitHub Actions dependencies, including security updates for the development toolchain.
