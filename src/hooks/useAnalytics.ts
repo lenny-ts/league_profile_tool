@@ -16,11 +16,11 @@ export function useAnalytics() {
     }
 
     const sendHeartbeat = async () => {
-      try {
-        // Use a 5 second timeout for the request itself
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
+      // Use a 5 second timeout for the request itself
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
 
+      try {
         await fetch(`${ANALYTICS_URL}/heartbeat`, {
           method: "POST",
           headers: {
@@ -29,9 +29,10 @@ export function useAnalytics() {
           body: JSON.stringify({ userId }),
           signal: controller.signal
         });
-        clearTimeout(timeoutId);
       } catch (err: any) {
         console.debug("Analytics heartbeat failed:", err?.message || err);
+      } finally {
+        clearTimeout(timeoutId);
       }
     };
 
