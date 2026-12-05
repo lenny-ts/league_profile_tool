@@ -19,7 +19,13 @@ const normalizeLastFmUsername = (value: string) => {
     if (!trimmed) return "";
     const lastFmUsernameRegex = /last\.fm\/user\/([^/?#]+)/i;
     const match = lastFmUsernameRegex.exec(trimmed);
-    return match?.[1] ? decodeURIComponent(match[1]) : trimmed;
+    if (!match?.[1]) return trimmed;
+    try {
+        return decodeURIComponent(match[1]);
+    } catch {
+        // Malformed percent-encoding: keep the entered value instead of throwing
+        return trimmed;
+    }
 };
 
 const StatusBadge: React.FC<{

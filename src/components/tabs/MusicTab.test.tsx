@@ -71,6 +71,28 @@ describe('MusicTab', () => {
         expect(newState.lastfmUsername).toBe('tester');
     });
 
+    it('should decode percent-encoded profile URLs', () => {
+        render(<MusicTab {...mockProps} />);
+        const userInput = screen.getByLabelText(/Username/i);
+        fireEvent.change(userInput, { target: { value: 'https://www.last.fm/user/J%C3%BCrgen' } });
+
+        const updateFn = mockProps.setMusicBio.mock.calls[0]![0];
+        expect(updateFn({}).lastfmUsername).toBe('Jürgen');
+    });
+
+    it('should not throw on malformed percent-encoding', () => {
+        render(<MusicTab {...mockProps} />);
+        const userInput = screen.getByLabelText(/Username/i);
+
+        for (const value of ['https://www.last.fm/user/bad%', 'https://www.last.fm/user/bad%zz']) {
+            mockProps.setMusicBio.mockClear();
+            fireEvent.change(userInput, { target: { value } });
+            const updateFn = mockProps.setMusicBio.mock.calls[0]![0];
+            expect(() => updateFn({})).not.toThrow();
+            expect(updateFn({}).lastfmUsername).toBe(value);
+        }
+    });
+
     it('should handle disabling sync', async () => {
         const musicBio = { ...defaultMusicBioSettings(), enabled: true };
         render(<MusicTab {...mockProps} musicBio={musicBio} />);
