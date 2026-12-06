@@ -117,7 +117,58 @@ describe('PresetsTab', () => {
             expect(mockShowToast).toHaveBeenCalledWith('Preset "My Custom Preset" saved!', 'success');
         });
     });
+it('should allow saving again after a failed save', async () => {
+    render(
+        <PresetsTab
+            lcu={mockLcu}
+            showToast={mockShowToast}
+            addLog={mockAddLog}
+            lcuRequest={mockLcuRequest}
+        />
+    );
 
+    await screen.findByText('Classic Solo Queue');
+
+    const nameInput = screen.getByPlaceholderText(/edgy setup/i);
+    const saveBtn = screen.getByText('SAVE PRESET');
+
+    vi.mocked(invoke).mockRejectedValueOnce(
+        new Error('Disk save failed')
+    );
+
+    const storageSpy = vi.spyOn(Storage.prototype, 'setItem')
+        .mockImplementationOnce(() => {
+            throw new Error('Storage failed');
+        });
+
+    try {
+        fireEvent.change(nameInput, {
+            target: { value: 'First Preset' }
+        });
+        fireEvent.click(saveBtn);
+
+        await waitFor(() => {
+            expect(mockShowToast).toHaveBeenCalledWith(
+                'Failed to save preset.', 'error'
+            );
+        });
+
+        fireEvent.change(nameInput, {
+            target: { value: 'Second Preset' }
+        });
+        fireEvent.click(saveBtn);
+
+        await waitFor(() => {
+            expect(mockShowToast).toHaveBeenCalledWith(
+                'Preset "Second Preset" saved!', 'success'
+            );
+        });
+
+        expect(await screen.findByText('Second Preset')).toBeDefined();
+    } finally {
+        storageSpy.mockRestore();
+    }
+});
     it('should apply a chosen preset successfully to the League client via LCU endpoint triggers', async () => {
         render(
             <PresetsTab 

@@ -64,7 +64,7 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     /** Serialize disk writes so save/delete don't interleave and clobber each other */
     const persistMutexRef = useRef<Promise<void>>(Promise.resolve());
     const persistPresets = useCallback((updated: ProfilePreset[]) => {
-        persistMutexRef.current = persistMutexRef.current.then(async () => {
+        const operation = persistMutexRef.current.then(async () => {
             const json = JSON.stringify(updated);
             try {
                 await invoke("save_presets", { data: json });
@@ -75,7 +75,8 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             presetsRef.current = updated;
             setPresets(updated);
         });
-        return persistMutexRef.current;
+        persistMutexRef.current = operation.catch(() => undefined);
+        return operation;
     }, [addLog]);
 
     useEffect(() => {
@@ -127,11 +128,17 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             title:        localStorage.getItem(SAVED_TITLE_KEY)
         };
         const updated = [...presetsRef.current, newPreset];
-        await persistPresets(updated);
-        setNewPresetName("");
-        showToast(`Preset "${newPreset.name}" saved!`, "success");
-        addLog(`Saved preset: ${newPreset.name}`);
-        setSaving(false);
+        try {
+            await persistPresets(updated);
+            setNewPresetName("");
+            showToast(`Preset "${newPreset.name}" saved!`, "success");
+            addLog(`Saved preset: ${newPreset.name}`);
+        } catch (err) {
+            showToast("Failed to save preset.", "error");
+            addLog(`Failed to save preset: ${err}`);
+        } finally {
+            setSaving(false);
+        }
     };
 
     const applyPresetBio = async (bio: string | null, lcuPort: string, lcuToken: string): Promise<boolean> => {
@@ -289,10 +296,16 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     };
 
     const handleDeletePreset = async (id: string) => {
-        const updated = presetsRef.current.filter(p => p.id !== id);
+    const updated = presetsRef.current.filter(p => p.id !== id);
+
+    try {
         await persistPresets(updated);
         showToast("Preset deleted.", "success");
-    };
+    } catch (err) {
+        showToast("Failed to delete preset.", "error");
+        addLog(`Failed to delete preset: ${err}`);
+    }
+};
 
     return (
         <div className="tab-content fadeIn">
