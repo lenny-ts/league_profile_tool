@@ -70,6 +70,24 @@ describe('FriendManagerTab', () => {
         expect(mockLcuRequest).not.toHaveBeenCalled();
     });
 
+    it('drops missing selections on refresh and clears the rest on disconnect', async () => {
+        const props = { showToast: mockShowToast, addLog: mockAddLog, lcuRequest: mockLcuRequest };
+        const { container, rerender } = render(<FriendManagerTab {...props} lcu={mockLcu} />);
+        await screen.findByText(/Friend One/);
+        fireEvent.click(screen.getByText('SELECT ALL VISIBLE'));
+
+        mockLcuRequest.mockResolvedValue([mockFriends[1]]);
+        fireEvent.click(container.querySelector('button.refresh-icon-btn')!);
+        await waitFor(() => expect(screen.queryByText(/Friend One/)).toBeNull());
+        expect(screen.getByText('DESELECT VISIBLE')).toBeInTheDocument();
+        expect(screen.queryByText('2', { exact: true })).toBeNull();
+
+        rerender(<FriendManagerTab {...props} lcu={null} />);
+        rerender(<FriendManagerTab {...props} lcu={mockLcu} />);
+        await screen.findByText(/Friend Two/);
+        expect(screen.getByText('DELETE SELECTED')).toBeDisabled();
+    });
+
     it('should filter friends by search query input', async () => {
         render(
             <FriendManagerTab 
