@@ -141,6 +141,7 @@ describe('PresetsTab', () => {
                 key: 'backgroundSkinId',
                 value: 266000
             });
+            expect(invoke).toHaveBeenCalledWith('clear_custom_background', { allowMissing: true });
             expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-challenges/v1/update-player-preferences', {
                 challengeIds: [1, 2, 3],
                 title: 'Challenger',
@@ -157,7 +158,7 @@ describe('PresetsTab', () => {
         render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
         await screen.findByText('Classic Solo Queue');
         fireEvent.click(screen.getByText('LOAD'));
-        await waitFor(() => expect(invoke).toHaveBeenCalledWith('clear_custom_background'));
+        await waitFor(() => expect(invoke).toHaveBeenCalledWith('clear_custom_background', { allowMissing: true }));
         expect(localStorage.getItem(SAVED_CUSTOM_BACKGROUND_KEY)).toBeNull();
     });
 
