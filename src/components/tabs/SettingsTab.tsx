@@ -16,6 +16,22 @@ function sanitizeForStorage(value: unknown): string {
         .slice(0, MAX_STORAGE_VALUE_LENGTH);
 }
 
+type ResetTask = { label: string; promise: Promise<unknown> };
+
+/** Await all tasks and return the labels of those that rejected (logging each reason). */
+async function collectFailures(tasks: ResetTask[], log?: (msg: string) => void): Promise<string[]> {
+    const results = await Promise.allSettled(tasks.map(t => t.promise));
+    const failed: string[] = [];
+    results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+            const label = tasks[i]?.label ?? 'Unknown';
+            failed.push(label);
+            log?.(`Reset failed for ${label}: ${result.reason}`);
+        }
+    });
+    return failed;
+}
+
 interface SettingsTabProps {
     isAutostartEnabled: boolean;
     setIsAutostartEnabled: (enabled: boolean) => void;
@@ -86,13 +102,13 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         enforcer: "Auto-Enforcer & localStorage",
     };
 
-    const resetChatPresence = async (): Promise<void> => {
-        if (!lcuRequest) return;
-        const promises: Promise<unknown>[] = [];
+    const resetChatPresence = async (): Promise<string[]> => {
+        if (!lcuRequest) return [];
+        const tasks: Array<{ label: string; promise: Promise<unknown> }> = [];
 
         const hasLolFields = resetChecks.rank || resetChecks.challenge || resetChecks.background;
         if (hasLolFields) {
-            promises.push(patchChatLol(lcuRequest, (current) => {
+            tasks.push({ label: "Rank/challenge/background presence", promise: patchChatLol(lcuRequest, (current) => {
                 const updated: Record<string, unknown> = { ...current };
                 if (resetChecks.rank) {
                     updated.rankedLeagueTier = "";
@@ -107,17 +123,17 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     updated.backgroundSkinId = "";
                 }
                 return updated;
-            }));
+            }) });
         }
 
         if (resetChecks.status) {
-            promises.push(lcuRequest("PUT", "/lol-chat/v1/me", {
+            tasks.push({ label: "Status & Bio", promise: lcuRequest("PUT", "/lol-chat/v1/me", {
                 availability: "chat",
                 statusMessage: ""
-            }));
+            }) });
         }
 
-        await Promise.allSettled(promises);
+        return collectFailures(tasks);
     };
 
     const clearAllSettings = async () => {
@@ -128,6 +144,16 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         } catch {
             overviewCards = {};
         }
+
+        // Snapshot every key we may clear so values can be restored if the LCU reset fails.
+        const snapshotKeys = Array.from(new Set<string>([
+            ...ALL_SAVED_KEYS,
+            SAVED_RANK_QUEUE_KEY, SAVED_RANK_TIER_KEY, SAVED_RANK_DIV_KEY, SAVED_RANK_LP_KEY,
+            SAVED_LAST_SEASON_RANK_KEY, SAVED_RANK_BORDER_KEY, SAVED_RANK_BANNER_KEY,
+            SAVED_OVERVIEW_CARDS_KEY, PENGU_OVERVIEW_OVERRIDE_KEY, SAVED_CUSTOM_BACKGROUND_KEY,
+        ]));
+        const snapshot = snapshotKeys.map(key => [key, localStorage.getItem(key)] as const);
+        const wasAutoEnforce = autoEnforce;
 
         if (resetChecks.enforcer) {
             ALL_SAVED_KEYS.forEach(key => localStorage.removeItem(key));
@@ -190,41 +216,60 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             return;
         }
 
-        const promises: Promise<unknown>[] = [];
+        const tasks: ResetTask[] = [];
 
         const hasChatFields = resetChecks.rank || resetChecks.challenge || resetChecks.background || resetChecks.status;
-        if (hasChatFields) promises.push(resetChatPresence());
+        const chatFailuresPromise = hasChatFields ? resetChatPresence() : Promise.resolve<string[]>([]);
 
         if (resetChecks.background) {
-            promises.push(lcuRequest("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
+            tasks.push({ label: "Background skin", promise: lcuRequest("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
                 key: "backgroundSkinId",
                 value: 0,
-            }));
+            }) });
         }
 
         if (resetChecks.tokens) {
-            promises.push(lcuRequest("POST", "/lol-challenges/v1/update-player-preferences", {
+            tasks.push({ label: "Tokens, Title, Banner & Crest", promise: lcuRequest("POST", "/lol-challenges/v1/update-player-preferences", {
                 challengeIds: [],
                 title: "",
                 bannerAccent: "",
                 crestBorder: "",
                 prestigeCrestBorderLevel: 0,
-            }));
+            }) });
         }
 
         if (resetChecks.icon) {
             const iconId = savedIconVal ? Number.parseInt(savedIconVal, 10) : 0;
             if (!Number.isNaN(iconId)) {
-                promises.push(lcuRequest("PUT", "/lol-summoner/v1/current-summoner/icon", {
+                tasks.push({ label: "Profile icon", promise: lcuRequest("PUT", "/lol-summoner/v1/current-summoner/icon", {
                     profileIconId: iconId,
-                }));
+                }) });
             }
         }
 
-        await Promise.allSettled(promises);
-        addLog("Saved settings cleared.");
-        showToast?.("Saved settings cleared!", "success");
-        setShowResetConfirm(false);
+        const [chatFailures, otherFailures] = await Promise.all([
+            chatFailuresPromise,
+            collectFailures(tasks, addLog),
+        ]);
+        const failed = Array.from(new Set([...chatFailures, ...otherFailures]));
+
+        if (failed.length === 0) {
+            addLog("Saved settings cleared.");
+            showToast?.("Saved settings cleared!", "success");
+            setShowResetConfirm(false);
+            return;
+        }
+
+        // Partial/failed LCU reset: restore the local values so the user can retry.
+        snapshot.forEach(([key, value]) => {
+            if (value === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, value);
+        });
+        if (resetChecks.enforcer) setAutoEnforce(wasAutoEnforce);
+
+        const summary = failed.join(", ");
+        addLog(`Saved settings reset incomplete (${summary}). Local values were restored so you can retry.`);
+        showToast?.(`Reset incomplete: ${summary}. Local values kept, try again.`, "error");
     };
 
     const exportSettings = async () => {
