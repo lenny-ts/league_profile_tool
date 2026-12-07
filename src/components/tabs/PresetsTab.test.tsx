@@ -118,6 +118,29 @@ describe('PresetsTab', () => {
         });
     });
 
+    it('can save again after both persistence methods fail', async () => {
+        render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Classic Solo Queue');
+        const input = screen.getByPlaceholderText(/edgy setup/i);
+        const fallback = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+            throw new Error('Storage full');
+        });
+
+        try {
+            vi.mocked(invoke).mockRejectedValueOnce(new Error('Disk write failed'));
+            fireEvent.change(input, { target: { value: 'First attempt' } });
+            fireEvent.click(screen.getByText('SAVE PRESET'));
+            await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Failed to save preset.', 'error'));
+
+            fireEvent.change(input, { target: { value: 'Second attempt' } });
+            fireEvent.click(await screen.findByText('SAVE PRESET'));
+            expect(await screen.findByText('Second attempt')).toBeInTheDocument();
+            expect(screen.queryByText('First attempt')).toBeNull();
+        } finally {
+            fallback.mockRestore();
+        }
+    });
+
     it('should apply a chosen preset successfully to the League client via LCU endpoint triggers', async () => {
         render(
             <PresetsTab 

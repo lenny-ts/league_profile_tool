@@ -59,12 +59,12 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     // Always track the latest presets so async handlers (save/delete) don't
     // read stale state if multiple fire in quick succession.
     const presetsRef = useRef(presets);
-    presetsRef.current = presets;
 
     /** Serialize disk writes so save/delete don't interleave and clobber each other */
     const persistMutexRef = useRef<Promise<void>>(Promise.resolve());
-    const persistPresets = useCallback((updated: ProfilePreset[]) => {
-        persistMutexRef.current = persistMutexRef.current.then(async () => {
+    const persistPresets = useCallback((update: (current: ProfilePreset[]) => ProfilePreset[]) => {
+        const write = persistMutexRef.current.then(async () => {
+            const updated = update(presetsRef.current);
             const json = JSON.stringify(updated);
             try {
                 await invoke("save_presets", { data: json });
@@ -75,7 +75,8 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             presetsRef.current = updated;
             setPresets(updated);
         });
-        return persistMutexRef.current;
+        persistMutexRef.current = write.catch(() => {});
+        return write;
     }, [addLog]);
 
     useEffect(() => {
@@ -85,6 +86,7 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
                 const raw = await invoke<string>("load_presets");
                 const parsed: ProfilePreset[] = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) {
+                    presetsRef.current = parsed;
                     setPresets(parsed);
                     return;
                 }
@@ -98,6 +100,7 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
                 try {
                     const parsed: ProfilePreset[] = JSON.parse(lsData);
                     if (Array.isArray(parsed) && parsed.length > 0) {
+                        presetsRef.current = parsed;
                         setPresets(parsed);
                         // Migrate to disk silently
                         await invoke("save_presets", { data: lsData }).catch(() => {});
@@ -126,12 +129,17 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             tokens:       localStorage.getItem(SAVED_TOKENS_KEY),
             title:        localStorage.getItem(SAVED_TITLE_KEY)
         };
-        const updated = [...presetsRef.current, newPreset];
-        await persistPresets(updated);
-        setNewPresetName("");
-        showToast(`Preset "${newPreset.name}" saved!`, "success");
-        addLog(`Saved preset: ${newPreset.name}`);
-        setSaving(false);
+        try {
+            await persistPresets(current => [...current, newPreset]);
+            setNewPresetName("");
+            showToast(`Preset "${newPreset.name}" saved!`, "success");
+            addLog(`Saved preset: ${newPreset.name}`);
+        } catch (err) {
+            showToast("Failed to save preset.", "error");
+            addLog(`Failed to save preset: ${err}`);
+        } finally {
+            setSaving(false);
+        }
     };
 
     const applyPresetBio = async (bio: string | null, lcuPort: string, lcuToken: string): Promise<boolean> => {
@@ -289,9 +297,13 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     };
 
     const handleDeletePreset = async (id: string) => {
-        const updated = presetsRef.current.filter(p => p.id !== id);
-        await persistPresets(updated);
-        showToast("Preset deleted.", "success");
+        try {
+            await persistPresets(current => current.filter(p => p.id !== id));
+            showToast("Preset deleted.", "success");
+        } catch (err) {
+            showToast("Failed to delete preset.", "error");
+            addLog(`Failed to delete preset: ${err}`);
+        }
     };
 
     return (
