@@ -15,6 +15,22 @@ interface Friend {
     availability: string;
 }
 
+const getErrorMessage = (error: unknown): string => {
+    if (typeof error === 'string') return error;
+    if (error instanceof Error) return error.message;
+    try {
+        return String(error);
+    } catch {
+        return 'Unknown error (could not convert rejection value)';
+    }
+};
+
+const getSafeErrorMessage = (error: unknown): string => {
+    const message = getErrorMessage(error);
+    const match = /^(LCU Error \d{3} [^:]+):/.exec(message);
+    return match?.[1] ?? message;
+};
+
 const LobbyTab: React.FC<LobbyTabProps> = ({ lcu, showToast, addLog, lcuRequest }) => {
     const [loading, setLoading] = useState(false);
     const [friends, setFriends] = useState<Friend[]>([]);
@@ -59,8 +75,9 @@ const LobbyTab: React.FC<LobbyTabProps> = ({ lcu, showToast, addLog, lcuRequest 
             try {
                 const currentLobby: any = await lcuRequest("GET", "/lol-lobby/v2/lobby");
                 addLog(`Current lobby found: ${currentLobby?.gameConfig?.gameMode || "Custom/Other"}`);
-            } catch (err: any) {
-                addLog(`No active lobby (${err?.message || err}). Creating a new Normal 5v5 lobby...`);
+            } catch (err: unknown) {
+                if (!getErrorMessage(err).startsWith('LCU Error 404 Not Found:')) throw err;
+                addLog(`No active lobby (${getSafeErrorMessage(err)}). Creating a new Normal 5v5 lobby...`);
                 await lcuRequest("POST", "/lol-lobby/v2/lobby", { queueId: 430 }); 
             }
 
@@ -71,9 +88,9 @@ const LobbyTab: React.FC<LobbyTabProps> = ({ lcu, showToast, addLog, lcuRequest 
             showToast(`Invited ${idsToInvite.length} players!`, "success");
             addLog(`Successfully sent ${idsToInvite.length} invitations.`);
             setSelectedIds([]);
-        } catch (err: any) {
-            const errorMsg = err?.message || String(err);
-            showToast("Failed to send invitations", "error");
+        } catch (err: unknown) {
+            const errorMsg = getSafeErrorMessage(err);
+            showToast(`Failed to send invitations: ${errorMsg}`, "error");
             addLog(`Invite error: ${errorMsg}`);
             
             if (errorMsg.includes("403") || errorMsg.includes("401")) {
