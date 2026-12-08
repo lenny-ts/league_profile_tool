@@ -159,9 +159,9 @@ describe('SettingsTab', () => {
         render(<SettingsTab {...mockProps} lcuRequest={lcuReq} showToast={vi.fn()} />);
         fireEvent.click(screen.getByText('Clear Saved Data'));
         fireEvent.click(screen.getByText('Clear Selected'));
-        expect(localStorage.getItem('profile_auto_enforce_v1')).toBeNull();
         await waitFor(() => {
             expect(lcuReq).toHaveBeenCalledWith('GET', '/lol-chat/v1/me');
+            expect(localStorage.getItem('profile_auto_enforce_v1')).toBeNull();
         });
     });
 
@@ -201,6 +201,64 @@ describe('SettingsTab', () => {
                 overviewEnabled: false,
             });
         });
+    });
+
+    it('should report success and clear local values when every LCU reset succeeds', async () => {
+        localStorage.setItem('profile_saved_icon_v1', '42');
+        const lcuReq = vi.fn(() => Promise.resolve({ lol: {} }));
+        const showToast = vi.fn();
+        const addLog = vi.fn();
+        render(<SettingsTab {...mockProps} addLog={addLog} lcuRequest={lcuReq} showToast={showToast} />);
+        fireEvent.click(screen.getByText('Clear Saved Data'));
+        fireEvent.click(screen.getByText('Clear Selected'));
+
+        await waitFor(() => {
+            expect(showToast).toHaveBeenCalledWith('Saved settings cleared!', 'success');
+        });
+        expect(addLog).toHaveBeenCalledWith('Saved settings cleared.');
+        expect(localStorage.getItem('profile_saved_icon_v1')).toBeNull();
+        expect(screen.queryByText('What to clear?')).toBeNull();
+    });
+
+    it('should report a partial failure and keep local values for retry', async () => {
+        localStorage.setItem('profile_saved_icon_v1', '42');
+        const lcuReq = vi.fn((_method: string, endpoint: string) => {
+            if (endpoint === '/lol-summoner/v1/current-summoner/icon') {
+                return Promise.reject(new Error('LCU rejected icon'));
+            }
+            return Promise.resolve({ lol: {} });
+        });
+        const showToast = vi.fn();
+        const addLog = vi.fn();
+        render(<SettingsTab {...mockProps} addLog={addLog} lcuRequest={lcuReq} showToast={showToast} />);
+        fireEvent.click(screen.getByText('Clear Saved Data'));
+        fireEvent.click(screen.getByText('Clear Selected'));
+
+        await waitFor(() => {
+            expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Reset incomplete: Profile icon'), 'error');
+        });
+        expect(showToast).not.toHaveBeenCalledWith('Saved settings cleared!', 'success');
+        expect(addLog).not.toHaveBeenCalledWith('Saved settings cleared.');
+        expect(localStorage.getItem('profile_saved_icon_v1')).toBe('42');
+        expect(mockInvoke).not.toHaveBeenCalledWith('clear_custom_background');
+        expect(mockInvoke).not.toHaveBeenCalledWith('save_rank_config', expect.anything());
+        // Panel stays open so the user can retry.
+        expect(screen.getByText('What to clear?')).toBeDefined();
+    });
+
+    it('should report failure when every LCU reset is rejected', async () => {
+        localStorage.setItem('profile_saved_icon_v1', '42');
+        const lcuReq = vi.fn(() => Promise.reject(new Error('client offline')));
+        const showToast = vi.fn();
+        render(<SettingsTab {...mockProps} lcuRequest={lcuReq} showToast={showToast} />);
+        fireEvent.click(screen.getByText('Clear Saved Data'));
+        fireEvent.click(screen.getByText('Clear Selected'));
+
+        await waitFor(() => {
+            expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Reset incomplete'), 'error');
+        });
+        expect(showToast).not.toHaveBeenCalledWith('Saved settings cleared!', 'success');
+        expect(localStorage.getItem('profile_saved_icon_v1')).toBe('42');
     });
 
     it('should not call lcuRequest when all options are unchecked', () => {
