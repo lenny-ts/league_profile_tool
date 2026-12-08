@@ -56,10 +56,10 @@ describe('LobbyTab', () => {
         });
     });
 
-    it('should handle toggle select items and invite selected players', async () => {
+    it('creates a lobby after an HTTP 404 lookup and then sends invitations', async () => {
         mockLcuRequest
             .mockResolvedValueOnce(mockFriends) // initial fetch
-            .mockRejectedValueOnce(new Error('Lobby not found')) // check lobby
+            .mockRejectedValueOnce('LCU Error 404 Not Found: {"errorCode":"RESOURCE_NOT_FOUND"}') // check lobby
             .mockResolvedValueOnce({}) // post lobby creation
             .mockResolvedValueOnce({}); // post invitations
 
@@ -72,19 +72,15 @@ describe('LobbyTab', () => {
             />
         );
 
-        const friend1 = await screen.findByText('Lobby Friend 1#TAG');
-        const friendBtn = friend1.closest('button');
-        if (!friendBtn) throw new Error('Lobby Friend 1 item not found');
-
-        fireEvent.click(friendBtn);
-
-        const inviteSelectedBtn = screen.getByText(/INVITE SELECTED/);
-        fireEvent.click(inviteSelectedBtn);
+        await screen.findByText('Lobby Friend 1#TAG');
+        fireEvent.click(screen.getByText(/INVITE ALL AVAILABLE/));
 
         await waitFor(() => {
             expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-lobby/v2/lobby', { queueId: 430 });
-            expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-lobby/v2/lobby/invitations', [{ toSummonerId: 201 }]);
-            expect(mockShowToast).toHaveBeenCalledWith('Invited 1 players!', 'success');
+            expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-lobby/v2/lobby/invitations', [
+                { toSummonerId: 201 }, { toSummonerId: 202 }
+            ]);
+            expect(mockShowToast).toHaveBeenCalledWith('Invited 2 players!', 'success');
         });
     });
 
@@ -115,5 +111,74 @@ describe('LobbyTab', () => {
             ]);
             expect(mockShowToast).toHaveBeenCalledWith('Invited 2 players!', 'success');
         });
+    });
+
+    it('sends invitations without creating a lobby when lookup succeeds', async () => {
+        mockLcuRequest
+            .mockResolvedValueOnce(mockFriends)
+            .mockResolvedValueOnce({ gameConfig: { gameMode: 'CLASSIC' } })
+            .mockResolvedValueOnce({});
+
+        render(<LobbyTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Lobby Friend 1#TAG');
+        fireEvent.click(screen.getByText(/INVITE ALL AVAILABLE/));
+
+        await waitFor(() => expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-lobby/v2/lobby/invitations', [
+            { toSummonerId: 201 }, { toSummonerId: 202 }
+        ]));
+        expect(mockLcuRequest.mock.calls.some(([method, endpoint]) => method === 'POST' && endpoint === '/lol-lobby/v2/lobby')).toBe(false);
+        expect(mockShowToast).toHaveBeenCalledWith('Invited 2 players!', 'success');
+    });
+
+    it.each([
+        ['HTTP 500', 'LCU Error 500 Internal Server Error: {"message":"server failed"}', 'LCU Error 500 Internal Server Error'],
+        ['HTTP 401', 'LCU Error 401 Unauthorized: {"message":"unauthorized"}', 'LCU Error 401 Unauthorized'],
+        ['HTTP 403', 'LCU Error 403 Forbidden: {"message":"forbidden"}', 'LCU Error 403 Forbidden'],
+        ['unrelated 404 text', 'LCU Error 404 unrelated: response body', 'LCU Error 404 unrelated'],
+        ['transport failure', 'error sending request for url (https://127.0.0.1:1234/lol-lobby/v2/lobby): connection reset', 'error sending request for url (https://127.0.0.1:1234/lol-lobby/v2/lobby): connection reset'],
+    ])('stops without creating a lobby or inviting after %s', async (_label, rejection, expectedError) => {
+        mockLcuRequest
+            .mockResolvedValueOnce(mockFriends)
+            .mockRejectedValueOnce(rejection);
+
+        render(<LobbyTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Lobby Friend 1#TAG');
+        fireEvent.click(screen.getByText(/INVITE ALL AVAILABLE/));
+
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(`Failed to send invitations: ${expectedError}`, 'error'));
+        expect(mockLcuRequest.mock.calls.some(([method, endpoint]) => method === 'POST' && endpoint === '/lol-lobby/v2/lobby')).toBe(false);
+        expect(mockLcuRequest.mock.calls.some(([method, endpoint]) => method === 'POST' && endpoint === '/lol-lobby/v2/lobby/invitations')).toBe(false);
+        expect(mockAddLog).toHaveBeenCalledWith(`Invite error: ${expectedError}`);
+    });
+
+    it('does not send invitations when lobby creation fails', async () => {
+        const creationError = 'LCU Error 500 Internal Server Error: {"message":"creation failed"}';
+        mockLcuRequest
+            .mockResolvedValueOnce(mockFriends)
+            .mockRejectedValueOnce('LCU Error 404 Not Found: {"errorCode":"RESOURCE_NOT_FOUND"}')
+            .mockRejectedValueOnce(creationError);
+
+        render(<LobbyTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Lobby Friend 1#TAG');
+        fireEvent.click(screen.getByText(/INVITE ALL AVAILABLE/));
+
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Failed to send invitations: LCU Error 500 Internal Server Error', 'error'));
+        expect(mockLcuRequest.mock.calls.some(([method, endpoint]) => method === 'POST' && endpoint === '/lol-lobby/v2/lobby/invitations')).toBe(false);
+        expect(mockAddLog).toHaveBeenCalledWith('Invite error: LCU Error 500 Internal Server Error');
+    });
+
+    it('shows a fallback error if a rejection value cannot be converted to a string', async () => {
+        const unconvertibleRejection = { [Symbol.toPrimitive]: () => { throw new Error('conversion failed'); } };
+        mockLcuRequest
+            .mockResolvedValueOnce(mockFriends)
+            .mockRejectedValueOnce(unconvertibleRejection);
+
+        render(<LobbyTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Lobby Friend 1#TAG');
+        fireEvent.click(screen.getByText(/INVITE ALL AVAILABLE/));
+
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(
+            'Failed to send invitations: Unknown error (could not convert rejection value)', 'error'
+        ));
     });
 });
