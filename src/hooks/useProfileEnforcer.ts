@@ -173,7 +173,7 @@ export function useProfileEnforcer(
             if (!savedBackground) return;
             await run("Profile Background", async () => {
                 try {
-                    await lcuReq("POST", "/lol-summoner/v1/current-summoner/summoner-profile/", {
+                    await lcuReq("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
                         key: "backgroundSkinId",
                         value: Number.parseInt(savedBackground, 10)
                     });
