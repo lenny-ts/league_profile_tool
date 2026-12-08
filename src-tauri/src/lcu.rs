@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use base64::{Engine as _, engine::general_purpose};
 use serde::{Deserialize, Serialize};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct LcuInfo {
@@ -12,28 +12,28 @@ pub struct LcuInfo {
 }
 
 /// Reuse a single System instance across calls — avoids allocating a new one every 2 seconds.
-static SYS: OnceLock<Mutex<System>> = OnceLock::new();
+static SYS: Mutex<Option<System>> = Mutex::new(None);
 
-fn get_system() -> &'static Mutex<System> {
-    SYS.get_or_init(|| Mutex::new(System::new()))
+fn find_lcu_exe() -> Option<PathBuf> {
+    let mut system = SYS.lock().unwrap_or_else(|e| e.into_inner());
+    if system.is_none() {
+        *system = Some(System::new().ok()?);
+    }
+    let sys = system.as_mut()?;
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::default().with_exe(sysinfo::UpdateKind::Always),
+    );
+    sys.processes().values().find(|p| {
+        let name = p.name().to_string_lossy().to_lowercase();
+        matches!(name.as_str(), "leagueclientux.exe" | "leagueclient.exe" | "leagueclientux" | "leagueclient")
+    }).and_then(|p| p.exe().map(|e| e.to_path_buf()))
 }
 
 pub fn find_lcu_info() -> Option<LcuInfo> {
-    // Hold the lock only while refreshing sysinfo — release before any file I/O.
-    let exe_path: Option<PathBuf> = {
-        let mut sys = get_system().lock().unwrap_or_else(|e| e.into_inner());
-        sys.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::default().with_exe(sysinfo::UpdateKind::Always),
-        );
-        sys.processes().values().find(|p| {
-            let name = p.name().to_string_lossy().to_lowercase();
-            matches!(name.as_str(), "leagueclientux.exe" | "leagueclient.exe" | "leagueclientux" | "leagueclient")
-        }).and_then(|p| p.exe().map(|e| e.to_path_buf()))
-    }; // MutexGuard dropped here
-
-    if let Some(exe) = exe_path {
+    // If process discovery is unavailable, still check the usual install paths.
+    if let Some(exe) = find_lcu_exe() {
         if let Some(install_dir) = exe.parent() {
             if let Some(info) = read_lockfile(&install_dir.join("lockfile")) {
                 return Some(info);
