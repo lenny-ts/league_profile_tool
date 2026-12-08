@@ -37,7 +37,73 @@ describe('FriendManagerTab', () => {
         vi.clearAllMocks();
         mockLcuRequest.mockResolvedValue(mockFriends);
     });
+    it('should handle incomplete friend records', async () => {
+    mockLcuRequest.mockResolvedValueOnce([
+        {
+            id: 'friend-3',
+            name: null,
+            availability: null,
+            groupName: null,
+            statusMessage: null
+        }
+    ]);
 
+    render(
+        <FriendManagerTab
+            lcu={mockLcu}
+            showToast={mockShowToast}
+            addLog={mockAddLog}
+            lcuRequest={mockLcuRequest}
+        />
+    );
+
+    expect(await screen.findByText('Unknown')).toBeDefined();
+});
+it('should ignore friends with invalid IDs', async () => {
+    mockLcuRequest.mockResolvedValueOnce([
+        { id: '', name: 'Invalid Friend' },
+        { id: null, name: 'Missing ID' },
+        { id: '   ', name: 'Whitespace ID' },
+        mockFriends[0]
+    ]);
+
+    render(
+        <FriendManagerTab
+            lcu={mockLcu}
+            showToast={mockShowToast}
+            addLog={mockAddLog}
+            lcuRequest={mockLcuRequest}
+        />
+    );
+
+    expect(await screen.findByText(/Friend One/)).toBeDefined();
+    expect(screen.queryByText('Invalid Friend')).toBeNull();
+    expect(screen.queryByText('Missing ID')).toBeNull();
+    expect(screen.queryByText('Whitespace ID')).toBeNull();
+});
+    it('should filter friends with missing group names safely', async () => {
+        mockLcuRequest.mockResolvedValueOnce([
+            { id: 'friend-4', name: 'Test Friend', groupName: null },
+            mockFriends[0]
+        ]);
+
+        render(
+            <FriendManagerTab
+                lcu={mockLcu}
+                showToast={mockShowToast}
+                addLog={mockAddLog}
+                lcuRequest={mockLcuRequest}
+            />
+        );
+
+        await screen.findByText(/Test Friend/);
+
+        const searchInput = screen.getByPlaceholderText('Search friends...');
+        fireEvent.change(searchInput, { target: { value: 'General' } });
+
+        expect(screen.getByText(/Friend One/)).toBeDefined();
+        expect(screen.queryByText(/Test Friend/)).toBeNull();
+    });
     it('should render component details and load friends list on mount', async () => {
         render(
             <FriendManagerTab 

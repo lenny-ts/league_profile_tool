@@ -34,17 +34,20 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
         try {
             const data = await lcuRequest("GET", "/lol-chat/v1/friends") as Array<Record<string, unknown>> | null;
             if (Array.isArray(data)) {
-                setFriends(data.map(f => {
+                setFriends(data.filter(f =>
+                        f && typeof f.id === 'string' && f.id.trim().length > 0
+                    ).map(f => {
                     const gameName = typeof f.gameName === 'string' ? f.gameName : '';
                     const gameTag = typeof f.gameTag === 'string' ? f.gameTag : '';
                     return {
                         id: f.id as string,
                         summonerId: f.summonerId as number,
-                        name: gameName ? `${gameName}#${gameTag}` : f.name as string,
-                        availability: f.availability as string,
-                        statusMessage: f.statusMessage as string,
+                        name: gameName ? `${gameName}#${gameTag}` :
+                            typeof f.name === 'string' ? f.name : 'Unknown',
+                        availability: typeof f.availability === 'string' ? f.availability : 'offline',
+                        statusMessage: typeof f.statusMessage === 'string' ? f.statusMessage : '',
                         icon: f.icon as number,
-                        groupName: f.groupName as string
+                        groupName: typeof f.groupName === 'string' ? f.groupName : ''
                     };
                 }));
             }
