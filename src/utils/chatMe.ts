@@ -15,6 +15,18 @@ export type LcuRequestFn = (
 
 let lolMutex: Promise<void> = Promise.resolve();
 
+function parseLolObject(chatRes: unknown): Record<string, unknown> {
+    if (!chatRes || typeof chatRes !== 'object' || Array.isArray(chatRes)) {
+        throw new Error('Failed to read current chat state from /lol-chat/v1/me');
+    }
+    const rawLol = (chatRes as { lol?: unknown }).lol;
+    const parsed: unknown = typeof rawLol === 'string' ? JSON.parse(rawLol) : rawLol;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Invalid lol payload in /lol-chat/v1/me');
+    }
+    return parsed as Record<string, unknown>;
+}
+
 /**
  * Read the current `lol` object from `/lol-chat/v1/me`, apply `patch` to it,
  * and PUT the result back — all serialized so concurrent callers don't race.
@@ -26,17 +38,8 @@ export async function patchChatLol(
     patch: (current: Record<string, unknown>) => Record<string, unknown>
 ): Promise<Record<string, unknown>> {
     const run = async (): Promise<Record<string, unknown>> => {
-        let baseLol: Record<string, unknown> = {};
-        try {
-            const chatRes = await lcuRequest("GET", "/lol-chat/v1/me") as { lol?: string | Record<string, unknown> } | null;
-            if (chatRes?.lol) {
-                baseLol = typeof chatRes.lol === 'string'
-                    ? JSON.parse(chatRes.lol) as Record<string, unknown>
-                    : chatRes.lol as Record<string, unknown>;
-            }
-        } catch {
-            // If we can't read or parse current state, apply overrides on a fresh object
-        }
+        const chatRes = await lcuRequest("GET", "/lol-chat/v1/me");
+        const baseLol = parseLolObject(chatRes);
         const updatedLol = patch(baseLol);
         await lcuRequest("PUT", "/lol-chat/v1/me", { lol: updatedLol });
         return updatedLol;

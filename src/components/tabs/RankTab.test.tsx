@@ -197,6 +197,9 @@ describe('RankTab', () => {
             if (method === "PUT" && endpoint === "/lol-chat/v1/me") {
                 return Promise.reject(new Error("Network Error"));
             }
+            if (method === "GET" && endpoint === "/lol-chat/v1/me") {
+                return Promise.resolve({ lol: {} });
+            }
             return Promise.resolve({});
         });
 
