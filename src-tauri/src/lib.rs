@@ -303,9 +303,14 @@ fn ensure_pengu_running(app: tauri::AppHandle) -> Result<bool, String> {
     Ok(true)
 }
 
-fn pengu_rank_override_dirs(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, String> {
+fn pengu_rank_override_dirs(
+    app: &tauri::AppHandle,
+    allow_missing: bool,
+) -> Result<Vec<PathBuf>, String> {
     let plugins_dir = pengu::plugins_dir(app)?;
-    if !plugins_dir.exists() { return Err("Pengu Loader is not installed yet".into()); }
+    if !allow_missing && !plugins_dir.exists() {
+        return Err("Pengu Loader is not installed yet".into());
+    }
     Ok(vec![
         plugins_dir.join("rank-override"),
         plugins_dir.join("@default").join("rank-override"),
@@ -323,7 +328,7 @@ fn save_custom_background(app: tauri::AppHandle, source_path: Option<String>, fi
         "center" | "top" | "bottom" | "left" | "right" => position,
         _ => return Err("Invalid background position".to_string()),
     };
-    let target_dir = pengu_rank_override_dirs(&app)?.into_iter()
+    let target_dir = pengu_rank_override_dirs(&app, false)?.into_iter()
         .find(|path| path.exists())
         .ok_or("Rank Override plugin not installed")?;
     let assets_dir = target_dir.join("assets");
@@ -404,19 +409,37 @@ fn read_custom_background_preview(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn clear_custom_background(app: tauri::AppHandle) -> Result<String, String> {
+fn clear_custom_background(
+    app: tauri::AppHandle,
+    allow_missing: Option<bool>,
+) -> Result<String, String> {
+    let allow_missing = allow_missing.unwrap_or(false);
     let mut cleared = false;
-    for target_dir in pengu_rank_override_dirs(&app)? {
-        if !target_dir.exists() { continue; }
+    for target_dir in pengu_rank_override_dirs(&app, allow_missing)? {
+        if !target_dir
+            .try_exists()
+            .map_err(|e| format!("Failed to check background directory: {}", e))?
+        {
+            continue;
+        }
+        let config_path = target_dir.join("custom-background.json");
+        if allow_missing && !config_path
+            .try_exists()
+            .map_err(|e| format!("Failed to check background config: {}", e))?
+        {
+            continue;
+        }
+        fs::write(config_path, "{\n  \"enabled\": false\n}")
+            .map_err(|e| format!("Failed to clear background config: {}", e))?;
         for extension in ["png", "jpg", "jpeg", "webp", "gif"] {
             let asset = target_dir.join("assets").join(format!("custom-background.{}", extension));
             if asset.exists() { let _ = fs::remove_file(asset); }
         }
-        fs::write(target_dir.join("custom-background.json"), "{\n  \"enabled\": false\n}")
-            .map_err(|e| format!("Failed to clear background config: {}", e))?;
         cleared = true;
     }
-    if !cleared { return Err("Rank Override plugin not installed".to_string()); }
+    if !cleared && !allow_missing {
+        return Err("Rank Override plugin not installed".to_string());
+    }
     Ok("Custom background cleared".to_string())
 }
 
