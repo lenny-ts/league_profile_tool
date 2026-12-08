@@ -97,6 +97,55 @@ describe('useMusicSync hook', () => {
         }, { timeout: 4000 });
     });
 
+    it('restores the idle bio after an in-flight track write when disabled', async () => {
+        const { invoke } = await import('@tauri-apps/api/core');
+        let finishWrite!: () => void;
+        vi.mocked(invoke).mockImplementationOnce(() => new Promise<void>(resolve => {
+            finishWrite = resolve;
+        }));
+        vi.mocked(globalThis.fetch).mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                recenttracks: {
+                    track: {
+                        name: 'Track',
+                        artist: { '#text': 'Artist' },
+                        '@attr': { nowplaying: 'true' }
+                    }
+                }
+            })
+        } as Response);
+        useAppStore.setState({
+            musicBio: {
+                ...defaultMusicBioSettings(),
+                enabled: true,
+                idleText: 'Back later',
+                lastfmUsername: 'tester',
+                lastfmApiKey: 'api123'
+            }
+        });
+
+        const { result } = renderHook(() => useMusicSync({ port: '1234', token: 'secret' }, mockAddLog));
+        await waitFor(() => {
+            expect(invoke).toHaveBeenCalledWith('update_bio', expect.objectContaining({
+                newBio: 'Listening to Track - Artist'
+            }));
+        });
+
+        await act(async () => {
+            result.current.setMusicBio(prev => ({ ...prev, enabled: false }));
+            const restore = result.current.applyIdleBio();
+            expect(invoke).toHaveBeenCalledTimes(1);
+            finishWrite();
+            await restore;
+        });
+
+        expect(invoke).toHaveBeenCalledTimes(2);
+        expect(invoke).toHaveBeenLastCalledWith('update_bio', expect.objectContaining({
+            newBio: 'Back later'
+        }));
+    });
+
     it('should restore idle bio when applyIdleBio is called', async () => {
         const { invoke } = await import('@tauri-apps/api/core');
         const { result } = renderHook(() => useMusicSync({ port: '1234', token: 'secret' }, mockAddLog));
