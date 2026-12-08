@@ -50,6 +50,7 @@ interface ProfilePreset {
 
 /** Legacy key used before disk persistence — kept for migration */
 const PRESETS_LS_KEY = "profile_presets_list_v1";
+const PENDING_PRESETS_LS_KEY = "profile_presets_pending_disk_v1";
 
 const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequest }) => {
     const [presets, setPresets] = useState<ProfilePreset[]>([]);
@@ -59,32 +60,67 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     // Always track the latest presets so async handlers (save/delete) don't
     // read stale state if multiple fire in quick succession.
     const presetsRef = useRef(presets);
-    presetsRef.current = presets;
+    const loadingStartedRef = useRef(false);
 
     /** Serialize disk writes so save/delete don't interleave and clobber each other */
     const persistMutexRef = useRef<Promise<void>>(Promise.resolve());
-    const persistPresets = useCallback((updated: ProfilePreset[]) => {
-        persistMutexRef.current = persistMutexRef.current.then(async () => {
+    const persistPresets = useCallback((update: (current: ProfilePreset[]) => ProfilePreset[]) => {
+        const write = persistMutexRef.current.then(async () => {
+            const updated = update(presetsRef.current);
             const json = JSON.stringify(updated);
             try {
                 await invoke("save_presets", { data: json });
+                localStorage.removeItem(PENDING_PRESETS_LS_KEY);
+                localStorage.removeItem(PRESETS_LS_KEY);
             } catch (err) {
-                addLog(`Disk save failed, using localStorage fallback: ${err}`);
-                localStorage.setItem(PRESETS_LS_KEY, json);
+                addLog(`Could not finish saving presets to disk, keeping a local copy: ${err}`);
+                localStorage.setItem(PENDING_PRESETS_LS_KEY, json);
             }
             presetsRef.current = updated;
             setPresets(updated);
         });
-        return persistMutexRef.current;
+        persistMutexRef.current = write.catch(() => {});
+        return write;
     }, [addLog]);
 
     useEffect(() => {
+        if (loadingStartedRef.current) return;
+        loadingStartedRef.current = true;
+
+        const loadLocal = async (key: string): Promise<boolean> => {
+            const raw = localStorage.getItem(key);
+            if (raw === null) return false;
+            let parsed: ProfilePreset[];
+            try {
+                parsed = JSON.parse(raw);
+            } catch {
+                return false;
+            }
+            if (!Array.isArray(parsed)) return false;
+
+            presetsRef.current = parsed;
+            setPresets(parsed);
+            try {
+                await invoke("save_presets", { data: raw });
+                localStorage.removeItem(PRESETS_LS_KEY);
+                localStorage.removeItem(PENDING_PRESETS_LS_KEY);
+                addLog(`Migrated ${parsed.length} preset(s) from localStorage to disk.`);
+            } catch (err) {
+                addLog(`Could not migrate presets to disk: ${err}`);
+            }
+            return true;
+        };
+
         const load = async () => {
+            // A write that fell back to storage is newer than the disk copy.
+            if (await loadLocal(PENDING_PRESETS_LS_KEY)) return;
+
             // 1. Try to load from disk (Tauri AppData)
             try {
                 const raw = await invoke<string>("load_presets");
                 const parsed: ProfilePreset[] = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) {
+                    presetsRef.current = parsed;
                     setPresets(parsed);
                     return;
                 }
@@ -93,21 +129,11 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             }
 
             // 2. Migrate from localStorage for existing users
-            const lsData = localStorage.getItem(PRESETS_LS_KEY);
-            if (lsData) {
-                try {
-                    const parsed: ProfilePreset[] = JSON.parse(lsData);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        setPresets(parsed);
-                        // Migrate to disk silently
-                        await invoke("save_presets", { data: lsData }).catch(() => {});
-                        localStorage.removeItem(PRESETS_LS_KEY);
-                        addLog(`Migrated ${parsed.length} preset(s) from localStorage to disk.`);
-                    }
-                } catch { /* ignore parse errors */ }
-            }
+            await loadLocal(PRESETS_LS_KEY);
         };
-        load();
+        persistMutexRef.current = load().catch(err => {
+            addLog(`Failed to load presets: ${err}`);
+        });
     }, [addLog]);
 
     const handleSaveCurrentAsPreset = async () => {
@@ -126,12 +152,17 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             tokens:       localStorage.getItem(SAVED_TOKENS_KEY),
             title:        localStorage.getItem(SAVED_TITLE_KEY)
         };
-        const updated = [...presetsRef.current, newPreset];
-        await persistPresets(updated);
-        setNewPresetName("");
-        showToast(`Preset "${newPreset.name}" saved!`, "success");
-        addLog(`Saved preset: ${newPreset.name}`);
-        setSaving(false);
+        try {
+            await persistPresets(current => [...current, newPreset]);
+            setNewPresetName("");
+            showToast(`Preset "${newPreset.name}" saved!`, "success");
+            addLog(`Saved preset: ${newPreset.name}`);
+        } catch (err) {
+            showToast("Failed to save preset.", "error");
+            addLog(`Failed to save preset: ${err}`);
+        } finally {
+            setSaving(false);
+        }
     };
 
     const applyPresetBio = async (bio: string | null, lcuPort: string, lcuToken: string): Promise<boolean> => {
@@ -289,9 +320,13 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     };
 
     const handleDeletePreset = async (id: string) => {
-        const updated = presetsRef.current.filter(p => p.id !== id);
-        await persistPresets(updated);
-        showToast("Preset deleted.", "success");
+        try {
+            await persistPresets(current => current.filter(p => p.id !== id));
+            showToast("Preset deleted.", "success");
+        } catch (err) {
+            showToast("Failed to delete preset.", "error");
+            addLog(`Failed to delete preset: ${err}`);
+        }
     };
 
     return (
