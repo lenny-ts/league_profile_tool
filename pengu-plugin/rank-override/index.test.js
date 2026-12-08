@@ -49,7 +49,7 @@ describe('rank override custom background', function() {
 
     expect(image.getAttribute('src')).toBe('//plugins/rank-override/assets/custom-background.gif?v=123')
     expect(image.style.objectFit).toBe('cover')
-    expect(image.style.objectPosition).toBe('top')
+    expect(image.style.objectPosition).toBe('center top')
     expect(image.style.width).toBe('100%')
     expect(image.style.height).toBe('100%')
     expect(image.style.maxWidth).toBe('none')
