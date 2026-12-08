@@ -101,7 +101,7 @@ describe('useProfileEnforcer', () => {
 
         expect(mockLcuRequest).toHaveBeenCalledWith('PUT', '/lol-chat/v1/me', { icon: 100 });
         expect(mockLcuRequest).toHaveBeenCalledWith('PUT', '/lol-chat/v1/me', { availability: 'dnd', statusMessage: 'custom bio' });
-        expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-summoner/v1/current-summoner/summoner-profile/', {
+        expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-summoner/v1/current-summoner/summoner-profile', {
             key: 'backgroundSkinId',
             value: 266000
         });
@@ -139,6 +139,12 @@ describe('useProfileEnforcer', () => {
             await Promise.resolve();
         });
 
+        // The official update uses the canonical endpoint without a trailing slash,
+        // and the chat fallback still runs when that request fails.
+        expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-summoner/v1/current-summoner/summoner-profile', {
+            key: 'backgroundSkinId',
+            value: 266000
+        });
         expect(mockLcuRequest).toHaveBeenCalledWith('GET', '/lol-chat/v1/me');
         expect(mockLcuRequest).toHaveBeenCalledWith('PUT', '/lol-chat/v1/me', {
             lol: { someKey: 'val', backgroundSkinId: '266000' }

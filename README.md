@@ -112,7 +112,7 @@ with the managed runtime. The tool does not bundle or redistribute any injection
 
 ### Prerequisites
 
-- **Node.js**: `v20.x` or newer
+- **Node.js**: `v22.22.2` or newer on a supported LTS release
 - **Rust**: latest stable via [rustup](https://rustup.rs/)
 - **League of Legends** client installed
 
@@ -183,9 +183,18 @@ If the project is useful to you, you can support it here:
 <table>
   <tbody>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/lenny-ts"><img src="https://avatars.githubusercontent.com/u/74313264?v=4?s=100" width="100px;" alt="lenny-ts"/><br /><sub><b>lenny-ts</b></sub></a><br /><a href="https://github.com/lenny-ts/league_profile_tool/commits?author=lenny-ts" title="Code">💻</a> <a href="#design-lenny-ts" title="Design">🎨</a> <a href="#maintenance-lenny-ts" title="Maintenance">🚧</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/lenny-ts"><img src="https://avatars.githubusercontent.com/u/74313264?v=4&size=100" width="100px" height="100px" alt="lenny-ts"/><br /><sub><b>lenny-ts</b></sub></a><br /><a href="https://github.com/lenny-ts/league_profile_tool/commits?author=lenny-ts" title="Code">💻</a> <a href="#design-lenny-ts" title="Design">🎨</a> <a href="#maintenance-lenny-ts" title="Maintenance">🚧</a></td>
     </tr>
   </tbody>
+  <tfoot>
+    <tr>
+      <td align="center" size="13px" colspan="7">
+        <img src="https://raw.githubusercontent.com/all-contributors/cli/1b8533af435da9854653492b1327a23a4dbd0a10/assets/logo-small.svg">
+          <a href="https://all-contributors.js.org/docs/en/bot/usage">Add your contributions</a>
+        </img>
+      </td>
+    </tr>
+  </tfoot>
 </table>
 
 <!-- markdownlint-restore -->

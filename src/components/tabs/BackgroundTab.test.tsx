@@ -192,7 +192,7 @@ describe('BackgroundTab', () => {
         fireEvent.change(screen.getByPlaceholderText(/name or ID/i), { target: { value: '12345' } });
         fireEvent.click(screen.getByText('APPLY'));
 
-        await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('clear_custom_background'));
+        await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('clear_custom_background', { allowMissing: true }));
         expect(localStorage.getItem('profile_saved_custom_background_v1')).toBeNull();
         expect(localStorage.getItem('profile_saved_background_v1')).toBe('12345');
         fireEvent.click(screen.getByRole('tab', { name: 'Custom / GIF' }));

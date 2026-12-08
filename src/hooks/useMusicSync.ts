@@ -80,6 +80,7 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
     const musicSettingsHydratedRef = useRef(false);
 
     const musicSyncRunningRef = useRef(false);
+    const pendingBioWriteRef = useRef<Promise<unknown> | null>(null);
     const lastAutoBioRef = useRef<string>("");
     const musicSyncLastErrorRef = useRef<string>("");
 
@@ -112,7 +113,17 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
     }, [musicBio]);
 
     const applyIdleBio = useCallback(async () => {
-        if (!lcu || musicSyncRunningRef.current) return;
+        if (!lcu) return;
+
+        const enabled = useAppStore.getState().musicBio.enabled;
+        if (enabled && musicSyncRunningRef.current) return;
+
+        const pendingWrite = pendingBioWriteRef.current;
+        if (pendingWrite) {
+            // Let an already-issued track update settle before restoring the idle bio.
+            await pendingWrite.catch(() => undefined);
+            if (useAppStore.getState().musicBio.enabled) return;
+        }
         const idle = truncateBio(musicBio.idleText.trim() || DEFAULT_IDLE_BIO);
         if (!idle) return;
         try {
@@ -131,12 +142,12 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
         let intervalId: ReturnType<typeof globalThis.setInterval> | undefined;
 
         const syncNowPlaying = async () => {
-            if (cancelled || musicSyncRunningRef.current) return;
+            if (cancelled || musicSyncRunningRef.current || !useAppStore.getState().musicBio.enabled) return;
             musicSyncRunningRef.current = true;
             try {
                 const settings = { ...musicBio, pollIntervalSec: clampPollInterval(musicBio.pollIntervalSec) };
                 const track = await fetchLastFmNowPlaying(settings);
-                if (cancelled) return;
+                if (cancelled || !useAppStore.getState().musicBio.enabled) return;
 
                 let nextBio = "";
                 if (track) {
@@ -146,7 +157,8 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
                 }
 
                 if (!nextBio || nextBio === lastAutoBioRef.current) return;
-                await invoke("update_bio", { port: lcu.port, token: lcu.token, newBio: nextBio });
+                pendingBioWriteRef.current = invoke("update_bio", { port: lcu.port, token: lcu.token, newBio: nextBio });
+                await pendingBioWriteRef.current;
                 if (cancelled) return;
                 lastAutoBioRef.current = nextBio;
                 musicSyncLastErrorRef.current = "";
@@ -159,6 +171,7 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
                     addLog(`Music bio sync error: ${errorText}`);
                 }
             } finally {
+                pendingBioWriteRef.current = null;
                 musicSyncRunningRef.current = false;
             }
         };
@@ -174,7 +187,6 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
 
     useEffect(() => {
         if (musicBio.enabled && lcu) return;
-        musicSyncRunningRef.current = false;
         musicSyncLastErrorRef.current = "";
         lastAutoBioRef.current = "";
     }, [musicBio.enabled, lcu]);

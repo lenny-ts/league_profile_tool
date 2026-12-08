@@ -28,15 +28,15 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@all-contributors/cli": "^7.2.0",
     "@tauri-apps/cli": "^2.13.0",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "all-contributors-cli": "^6.26.1",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

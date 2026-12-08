@@ -16,6 +16,22 @@ function sanitizeForStorage(value: unknown): string {
         .slice(0, MAX_STORAGE_VALUE_LENGTH);
 }
 
+type ResetTask = { label: string; promise: Promise<unknown> };
+
+/** Await all tasks and return the labels of those that rejected (logging each reason). */
+async function collectFailures(tasks: ResetTask[], log?: (msg: string) => void): Promise<string[]> {
+    const results = await Promise.allSettled(tasks.map(t => t.promise));
+    const failed: string[] = [];
+    results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+            const label = tasks[i]?.label ?? 'Unknown';
+            failed.push(label);
+            log?.(`Reset failed for ${label}: ${result.reason}`);
+        }
+    });
+    return failed;
+}
+
 interface SettingsTabProps {
     isAutostartEnabled: boolean;
     setIsAutostartEnabled: (enabled: boolean) => void;
@@ -64,6 +80,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     };
 
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [resetting, setResetting] = useState(false);
     const [resetChecks, setResetChecks] = useState<Record<string, boolean>>({
         rank: true,
         overview: true,
@@ -86,13 +103,13 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         enforcer: "Auto-Enforcer & localStorage",
     };
 
-    const resetChatPresence = async (): Promise<void> => {
-        if (!lcuRequest) return;
-        const promises: Promise<unknown>[] = [];
+    const resetChatPresence = async (): Promise<string[]> => {
+        if (!lcuRequest) return [];
+        const tasks: ResetTask[] = [];
 
         const hasLolFields = resetChecks.rank || resetChecks.challenge || resetChecks.background;
         if (hasLolFields) {
-            promises.push(patchChatLol(lcuRequest, (current) => {
+            tasks.push({ label: "Rank/challenge/background presence", promise: patchChatLol(lcuRequest, (current) => {
                 const updated: Record<string, unknown> = { ...current };
                 if (resetChecks.rank) {
                     updated.rankedLeagueTier = "";
@@ -107,21 +124,20 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     updated.backgroundSkinId = "";
                 }
                 return updated;
-            }));
+            }) });
         }
 
         if (resetChecks.status) {
-            promises.push(lcuRequest("PUT", "/lol-chat/v1/me", {
+            tasks.push({ label: "Status & Bio", promise: lcuRequest("PUT", "/lol-chat/v1/me", {
                 availability: "chat",
                 statusMessage: ""
-            }));
+            }) });
         }
 
-        await Promise.allSettled(promises);
+        return collectFailures(tasks, addLog);
     };
 
-    const clearAllSettings = async () => {
-        const savedIconVal = resetChecks.icon ? localStorage.getItem(SAVED_ICON_KEY) : null;
+    const clearLocalSettings = async () => {
         let overviewCards: Record<string, unknown> = {};
         try {
             overviewCards = JSON.parse(localStorage.getItem(SAVED_OVERVIEW_CARDS_KEY) || '{}') as Record<string, unknown>;
@@ -178,53 +194,74 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     overviewEnabled: resetChecks.overview ? false : localStorage.getItem(PENGU_OVERVIEW_OVERRIDE_KEY) !== "false",
                 });
             } catch (err) {
-                // Pengu Loader may not be installed; the LCU reset still proceeds.
+                // Pengu Loader may not be installed.
                 addLog(`Rank override config reset skipped: ${err}`);
             }
         }
+    };
 
-        if (!lcuRequest) {
-            addLog("Saved settings cleared.");
-            showToast?.("Saved settings cleared!", "success");
-            setShowResetConfirm(false);
-            return;
-        }
+    const resetLcuSettings = async (): Promise<string[]> => {
+        if (!lcuRequest) return [];
+        const tasks: ResetTask[] = [];
 
-        const promises: Promise<unknown>[] = [];
-
-        const hasChatFields = resetChecks.rank || resetChecks.challenge || resetChecks.background || resetChecks.status;
-        if (hasChatFields) promises.push(resetChatPresence());
+        const chatFailuresPromise = resetChatPresence();
 
         if (resetChecks.background) {
-            promises.push(lcuRequest("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
+            tasks.push({ label: "Background skin", promise: lcuRequest("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
                 key: "backgroundSkinId",
                 value: 0,
-            }));
+            }) });
         }
 
         if (resetChecks.tokens) {
-            promises.push(lcuRequest("POST", "/lol-challenges/v1/update-player-preferences", {
+            tasks.push({ label: "Tokens, Title, Banner & Crest", promise: lcuRequest("POST", "/lol-challenges/v1/update-player-preferences", {
                 challengeIds: [],
                 title: "",
                 bannerAccent: "",
                 crestBorder: "",
                 prestigeCrestBorderLevel: 0,
-            }));
+            }) });
         }
 
         if (resetChecks.icon) {
+            const savedIconVal = localStorage.getItem(SAVED_ICON_KEY);
             const iconId = savedIconVal ? Number.parseInt(savedIconVal, 10) : 0;
             if (!Number.isNaN(iconId)) {
-                promises.push(lcuRequest("PUT", "/lol-summoner/v1/current-summoner/icon", {
+                tasks.push({ label: "Profile icon", promise: lcuRequest("PUT", "/lol-summoner/v1/current-summoner/icon", {
                     profileIconId: iconId,
-                }));
+                }) });
             }
         }
 
-        await Promise.allSettled(promises);
-        addLog("Saved settings cleared.");
-        showToast?.("Saved settings cleared!", "success");
-        setShowResetConfirm(false);
+        const [chatFailures, otherFailures] = await Promise.all([
+            chatFailuresPromise,
+            collectFailures(tasks, addLog),
+        ]);
+        return [...chatFailures, ...otherFailures];
+    };
+
+    const clearAllSettings = async () => {
+        if (resetting) return;
+        setResetting(true);
+        try {
+            const failed = await resetLcuSettings();
+            if (failed.length > 0) {
+                const summary = failed.join(", ");
+                addLog(`Saved settings reset incomplete (${summary}). Local values kept so you can retry.`);
+                showToast?.(`Reset incomplete: ${summary}. Local values kept, try again.`, "error");
+                return;
+            }
+
+            await clearLocalSettings();
+            addLog("Saved settings cleared.");
+            showToast?.("Saved settings cleared!", "success");
+            setShowResetConfirm(false);
+        } catch (err) {
+            addLog(`Saved settings reset failed: ${err}`);
+            showToast?.("Failed to clear saved settings.", "error");
+        } finally {
+            setResetting(false);
+        }
     };
 
     const exportSettings = async () => {
@@ -358,14 +395,14 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 16px' }}>
                             {Object.entries(resetLabels).map(([key, label]) => (
                                 <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 0', cursor: 'pointer', fontSize: '0.82rem', color: 'var(--text-primary)' }}>
-                                    <input type="checkbox" checked={resetChecks[key]} onChange={() => setResetChecks(prev => ({ ...prev, [key]: !prev[key] }))} style={{ accentColor: '#ef4444' }} />
+                                    <input type="checkbox" checked={resetChecks[key]} disabled={resetting} onChange={() => setResetChecks(prev => ({ ...prev, [key]: !prev[key] }))} style={{ accentColor: '#ef4444' }} />
                                     {label}
                                 </label>
                             ))}
                         </div>
                         <div className="settings-confirm-actions" style={{ marginTop: '14px' }}>
-                            <button type="button" className="ghost-btn" style={{ color: '#f87171', borderColor: 'rgba(239, 68, 68, 0.25)', display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }} onClick={clearAllSettings}><Check size={14} />Clear Selected</button>
-                            <button type="button" className="ghost-btn" onClick={() => setShowResetConfirm(false)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }}><X size={14} />Cancel</button>
+                            <button type="button" className="ghost-btn" style={{ color: '#f87171', borderColor: 'rgba(239, 68, 68, 0.25)', display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }} disabled={resetting} onClick={clearAllSettings}><Check size={14} />Clear Selected</button>
+                            <button type="button" className="ghost-btn" disabled={resetting} onClick={() => setShowResetConfirm(false)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }}><X size={14} />Cancel</button>
                         </div>
                     </div>
                 ) : (

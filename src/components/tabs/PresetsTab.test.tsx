@@ -118,6 +118,46 @@ describe('PresetsTab', () => {
         });
     });
 
+    it('can save again after both persistence methods fail', async () => {
+        render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Classic Solo Queue');
+        const input = screen.getByPlaceholderText(/edgy setup/i);
+        const fallback = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+            throw new Error('Storage full');
+        });
+
+        try {
+            vi.mocked(invoke).mockRejectedValueOnce(new Error('Disk write failed'));
+            fireEvent.change(input, { target: { value: 'First attempt' } });
+            fireEvent.click(screen.getByText('SAVE PRESET'));
+            await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Failed to save preset.', 'error'));
+
+            fireEvent.change(input, { target: { value: 'Second attempt' } });
+            fireEvent.click(await screen.findByText('SAVE PRESET'));
+            expect(await screen.findByText('Second attempt')).toBeInTheDocument();
+            expect(screen.queryByText('First attempt')).toBeNull();
+        } finally {
+            fallback.mockRestore();
+        }
+    });
+
+    it('prefers a saved fallback over the older disk data on remount', async () => {
+        const props = { lcu: mockLcu, showToast: mockShowToast, addLog: mockAddLog, lcuRequest: mockLcuRequest };
+        const { unmount } = render(<PresetsTab {...props} />);
+        await screen.findByText('Classic Solo Queue');
+        vi.mocked(invoke).mockRejectedValueOnce(new Error('Disk write failed'));
+        fireEvent.change(screen.getByPlaceholderText(/edgy setup/i), { target: { value: 'Newer preset' } });
+        fireEvent.click(screen.getByText('SAVE PRESET'));
+        await screen.findByText('Newer preset');
+        unmount();
+
+        vi.mocked(invoke).mockClear();
+        render(<PresetsTab {...props} />);
+        expect(await screen.findByText('Newer preset')).toBeInTheDocument();
+        expect(invoke).not.toHaveBeenCalledWith('load_presets');
+        expect(invoke).toHaveBeenCalledWith('save_presets', { data: expect.stringContaining('Newer preset') });
+    });
+
     it('should apply a chosen preset successfully to the League client via LCU endpoint triggers', async () => {
         render(
             <PresetsTab 
@@ -141,6 +181,7 @@ describe('PresetsTab', () => {
                 key: 'backgroundSkinId',
                 value: 266000
             });
+            expect(invoke).toHaveBeenCalledWith('clear_custom_background', { allowMissing: true });
             expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-challenges/v1/update-player-preferences', {
                 challengeIds: [1, 2, 3],
                 title: 'Challenger',
@@ -157,7 +198,7 @@ describe('PresetsTab', () => {
         render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
         await screen.findByText('Classic Solo Queue');
         fireEvent.click(screen.getByText('LOAD'));
-        await waitFor(() => expect(invoke).toHaveBeenCalledWith('clear_custom_background'));
+        await waitFor(() => expect(invoke).toHaveBeenCalledWith('clear_custom_background', { allowMissing: true }));
         expect(localStorage.getItem(SAVED_CUSTOM_BACKGROUND_KEY)).toBeNull();
     });
 
