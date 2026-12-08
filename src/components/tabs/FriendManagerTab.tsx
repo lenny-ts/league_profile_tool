@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Users, Trash2, Search, RefreshCw, CheckSquare, Square, AlertCircle } from 'lucide-react';
 import { LcuInfo } from '../../hooks/useLcu';
 import { LcuRequestFn } from '../../utils/chatMe';
@@ -27,16 +27,17 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
     const [search, setSearch] = useState("");
     const [fetching, setFetching] = useState(false);
     const [progress, setProgress] = useState({ current: 0, total: 0 });
+    const fetchVersion = useRef(0);
 
     const fetchFriends = useCallback(async () => {
         if (!lcu) return;
+        const version = ++fetchVersion.current;
         setFetching(true);
         try {
             const data = await lcuRequest("GET", "/lol-chat/v1/friends") as Array<Record<string, unknown>> | null;
-            if (Array.isArray(data)) {
-                setFriends(data.filter(f =>
-                        f && typeof f.id === 'string' && f.id.trim().length > 0
-                    ).map(f => {
+            if (version === fetchVersion.current && Array.isArray(data)) {
+                const valid = data.filter(f => f && typeof f.id === 'string' && f.id.trim().length > 0);
+                const refreshed = valid.map(f => {
                     const gameName = typeof f.gameName === 'string' ? f.gameName : '';
                     const gameTag = typeof f.gameTag === 'string' ? f.gameTag : '';
                     return {
@@ -49,17 +50,27 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                         icon: f.icon as number,
                         groupName: typeof f.groupName === 'string' ? f.groupName : ''
                     };
-                }));
+                });
+                const currentIds = new Set(refreshed.map(friend => friend.id));
+                setFriends(refreshed);
+                setSelected(previous => new Set([...previous].filter(id => currentIds.has(id))));
             }
         } catch (err) {
             addLog(`Error fetching friends: ${err}`);
         } finally {
-            setFetching(false);
+            if (version === fetchVersion.current) setFetching(false);
         }
     }, [lcu, lcuRequest, addLog]);
 
     useEffect(() => {
-        if (lcu) fetchFriends();
+        if (lcu) {
+            fetchFriends();
+        } else {
+            setFriends([]);
+            setSelected(new Set());
+            setFetching(false);
+        }
+        return () => { fetchVersion.current++; };
     }, [lcu, fetchFriends]);
 
     const filteredFriends = useMemo(() => {
@@ -79,14 +90,18 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
     };
 
     const deleteSelected = async () => {
-        if (!lcu || selected.size === 0) return;
-        if (!confirm(`Are you sure you want to remove ${selected.size} friends?`)) return;
+        if (!lcu || fetching || loading) return;
+        const currentIds = new Set(friends.map(friend => friend.id));
+        const ids = [...selected].filter(id => currentIds.has(id));
+        if (!ids.length || !confirm(`Are you sure you want to remove ${ids.length} friends?`)) return;
+        const version = fetchVersion.current;
 
         setLoading(true);
         let successCount = 0;
-        setProgress({ current: 0, total: selected.size });
+        setProgress({ current: 0, total: ids.length });
 
-        for (const id of selected) {
+        for (const id of ids) {
+            if (version !== fetchVersion.current) break;
             try {
                 await lcuRequest("DELETE", `/lol-chat/v1/friends/${id}`);
                 successCount++;
@@ -96,13 +111,15 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
             }
         }
 
-        if (successCount > 0) {
-            showToast(`Successfully removed ${successCount} friends.`, "success");
-        } else {
-            showToast("No friends were removed.", "error");
+        if (version === fetchVersion.current) {
+            if (successCount > 0) {
+                showToast(`Successfully removed ${successCount} friends.`, "success");
+            } else {
+                showToast("No friends were removed.", "error");
+            }
+            setSelected(new Set());
+            fetchFriends();
         }
-        setSelected(new Set());
-        fetchFriends();
         setLoading(false);
         setProgress({ current: 0, total: 0 });
     };
@@ -125,7 +142,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <button type="button" className={`refresh-icon-btn ${fetching ? 'loading' : ''}`} onClick={fetchFriends}>
+                        <button type="button" className={`refresh-icon-btn ${fetching ? 'loading' : ''}`} disabled={loading} onClick={fetchFriends}>
                             <RefreshCw size={18} />
                         </button>
                     </div>
@@ -174,7 +191,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                             border: 'none',
                             cursor: selected.size > 0 ? 'pointer' : 'not-allowed'
                         }}
-                        disabled={selected.size === 0 || loading}
+                        disabled={selected.size === 0 || loading || fetching}
                         onClick={deleteSelected}
                     >
                         <Trash2 size={16} /> DELETE SELECTED
