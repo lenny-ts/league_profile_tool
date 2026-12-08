@@ -104,7 +104,7 @@ describe('BackgroundTab', () => {
         fireEvent.change(screen.getByLabelText('Custom background fit'), { target: { value: 'contain' } });
         fireEvent.change(screen.getByLabelText('Custom background position'), { target: { value: 'top' } });
         fireEvent.change(screen.getByLabelText('Custom background darken'), { target: { value: '35' } });
-        expect(preview).toHaveStyle({ objectFit: 'contain', objectPosition: 'top' });
+        expect(preview).toHaveStyle({ 'object-fit': 'contain', 'object-position': '50% 0%' });
         expect(document.querySelector('.custom-background-preview-dim')).toHaveStyle({ opacity: '0.35' });
         fireEvent.click(screen.getByText('APPLY CUSTOM'));
 
