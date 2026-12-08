@@ -10,7 +10,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 describe('ProfileTab', () => {
     const createProps = () => ({
-        lcu: { port: '1234', token: 'secret' },
+        lcu: { sessionId: 1234 },
         loading: false,
         showToast: vi.fn(),
         addLog: vi.fn(),

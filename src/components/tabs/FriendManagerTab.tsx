@@ -12,12 +12,22 @@ interface FriendManagerTabProps {
 
 interface Friend {
     id: string;
+    riotId: string | null;
     summonerId: number;
     name: string;
     availability: string;
     statusMessage: string;
     icon: number;
     groupName: string;
+}
+
+interface RemovalResult {
+    friend: Friend;
+    status: 'Removed' | 'Failed' | 'Not attempted';
+}
+
+function friendIdentity(friend: Friend): string {
+    return friend.riotId ?? (friend.name === 'Unknown' ? friend.id : `${friend.name} (${friend.id})`);
 }
 
 const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, addLog, lcuRequest }) => {
@@ -27,6 +37,8 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
     const [search, setSearch] = useState("");
     const [fetching, setFetching] = useState(false);
     const [progress, setProgress] = useState({ current: 0, total: 0 });
+    const [review, setReview] = useState<{ targets: Friend[]; version: number } | null>(null);
+    const [removalResults, setRemovalResults] = useState<RemovalResult[]>([]);
     const fetchVersion = useRef(0);
 
     const fetchFriends = useCallback(async () => {
@@ -40,11 +52,12 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                 const refreshed = valid.map(f => {
                     const gameName = typeof f.gameName === 'string' ? f.gameName : '';
                     const gameTag = typeof f.gameTag === 'string' ? f.gameTag : '';
+                    const riotId = gameName && gameTag ? `${gameName}#${gameTag}` : null;
                     return {
                         id: f.id as string,
+                        riotId,
                         summonerId: f.summonerId as number,
-                        name: gameName ? `${gameName}#${gameTag}` :
-                            typeof f.name === 'string' ? f.name : 'Unknown',
+                        name: riotId ?? (gameName || (typeof f.name === 'string' && f.name) || 'Unknown'),
                         availability: typeof f.availability === 'string' ? f.availability : 'offline',
                         statusMessage: typeof f.statusMessage === 'string' ? f.statusMessage : '',
                         icon: f.icon as number,
@@ -70,6 +83,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
             setSelected(new Set());
             setFetching(false);
         }
+        setReview(null);
         return () => { fetchVersion.current++; };
     }, [lcu, fetchFriends]);
 
@@ -89,35 +103,42 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
         setSelected(next);
     };
 
-    const deleteSelected = async () => {
+    const reviewSelected = () => {
         if (!lcu || fetching || loading) return;
-        const currentIds = new Set(friends.map(friend => friend.id));
-        const ids = [...selected].filter(id => currentIds.has(id));
-        if (!ids.length || !confirm(`Are you sure you want to remove ${ids.length} friends?`)) return;
-        const version = fetchVersion.current;
+        const targets = [...new Map(friends.filter(friend => selected.has(friend.id)).map(friend => [friend.id, friend])).values()];
+        if (targets.length) setReview({ targets, version: fetchVersion.current });
+    };
 
+    const deleteSelected = async () => {
+        if (!lcu || fetching || loading || !review || review.version !== fetchVersion.current) return;
+        const { targets, version } = review;
+        setReview(null);
         setLoading(true);
-        let successCount = 0;
-        setProgress({ current: 0, total: ids.length });
+        setRemovalResults([]);
+        setProgress({ current: 0, total: targets.length });
+        const results: RemovalResult[] = [];
 
-        for (const id of ids) {
-            if (version !== fetchVersion.current) break;
-            try {
-                await lcuRequest("DELETE", `/lol-chat/v1/friends/${id}`);
-                successCount++;
-                setProgress(prev => ({ ...prev, current: prev.current + 1 }));
-            } catch (err) {
-                addLog(`Failed to delete friend ${id}: ${err}`);
+        for (const friend of targets) {
+            if (version !== fetchVersion.current) {
+                results.push({ friend, status: 'Not attempted' });
+                continue;
             }
+            try {
+                await lcuRequest("DELETE", `/lol-chat/v1/friends/${friend.id}`);
+                results.push({ friend, status: 'Removed' });
+            } catch (err) {
+                results.push({ friend, status: 'Failed' });
+                addLog(`Failed to delete friend ${friendIdentity(friend)}: ${err}`);
+            }
+            setProgress(prev => ({ ...prev, current: prev.current + 1 }));
         }
 
+        const removed = results.filter(result => result.status === 'Removed').length;
+        if (removed === targets.length) showToast(`Successfully removed ${removed} friends.`, "success");
+        else showToast(`Removed ${removed} of ${targets.length} friends. See removal results.`, "error");
+        setRemovalResults(results);
         if (version === fetchVersion.current) {
-            if (successCount > 0) {
-                showToast(`Successfully removed ${successCount} friends.`, "success");
-            } else {
-                showToast("No friends were removed.", "error");
-            }
-            setSelected(new Set());
+            setSelected(new Set(results.filter(result => result.status === 'Failed').map(result => result.friend.id)));
             fetchFriends();
         }
         setLoading(false);
@@ -142,7 +163,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <button type="button" className={`refresh-icon-btn ${fetching ? 'loading' : ''}`} disabled={loading} onClick={fetchFriends}>
+                        <button type="button" className={`refresh-icon-btn ${fetching ? 'loading' : ''}`} disabled={loading || !!review} onClick={fetchFriends}>
                             <RefreshCw size={18} />
                         </button>
                     </div>
@@ -161,6 +182,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                     <div style={{ display: 'flex', gap: '10px' }}>
                         <button type="button" 
                             className="secondary-btn" 
+                            disabled={loading || !!review}
                             style={{ padding: '6px 12px', fontSize: '0.7rem', background: 'rgba(255,255,255,0.08)', color: 'white', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '4px', cursor: 'pointer' }}
                             onClick={() => {
                                 const next = new Set(selected);
@@ -191,12 +213,33 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                             border: 'none',
                             cursor: selected.size > 0 ? 'pointer' : 'not-allowed'
                         }}
-                        disabled={selected.size === 0 || loading || fetching}
-                        onClick={deleteSelected}
+                        disabled={!lcu || selected.size === 0 || loading || fetching || !!review}
+                        onClick={reviewSelected}
                     >
                         <Trash2 size={16} /> DELETE SELECTED
                     </button>
                 </div>
+
+                {review && lcu && (
+                    <section className="card" aria-labelledby="friend-removal-review">
+                        <h4 id="friend-removal-review">Review friend removal</h4>
+                        <p>These removals are permanent.</p>
+                        <ul style={{ maxHeight: '12rem', overflowY: 'auto' }}>
+                            {review.targets.map(friend => <li key={friend.id}>{friendIdentity(friend)}</li>)}
+                        </ul>
+                        <button type="button" className="ghost-btn" onClick={() => setReview(null)}>Cancel</button>
+                        <button type="button" className="primary-btn" onClick={deleteSelected}>Confirm removal</button>
+                    </section>
+                )}
+
+                {removalResults.length > 0 && (
+                    <section className="card" aria-labelledby="friend-removal-results" aria-live="polite">
+                        <h4 id="friend-removal-results">Friend removal results</h4>
+                        <ul style={{ maxHeight: '12rem', overflowY: 'auto' }}>
+                            {removalResults.map(({ friend, status }) => <li key={friend.id}>{friendIdentity(friend)}: {status}</li>)}
+                        </ul>
+                    </section>
+                )}
 
                 {loading && progress.total > 0 && (
                     <div style={{ marginBottom: '15px' }}>
@@ -224,6 +267,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                             <button type="button" 
                                 key={friend.id}
                                 className={`feature-card ${isSelected ? 'active' : ''}`}
+                                disabled={loading || !!review}
                                 onClick={() => toggleSelect(friend.id)}
                                 style={{ 
                                     width: '100%',

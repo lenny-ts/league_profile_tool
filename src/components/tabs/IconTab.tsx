@@ -32,16 +32,14 @@ const IconTab: React.FC<IconTabProps> = ({
                 method: "PUT",
                 endpoint: "/lol-summoner/v1/current-summoner/icon",
                 body: { profileIconId: selectedIcon },
-                port: lcu.port,
-                token: lcu.token
+                sessionId: lcu.sessionId
             }).catch((err) => addLog(`Official icon update failed (${err}). Trying Force method...`));
 
             await invoke("lcu_request", {
                 method: "PUT",
                 endpoint: "/lol-chat/v1/me",
                 body: { icon: selectedIcon },
-                port: lcu.port,
-                token: lcu.token
+                sessionId: lcu.sessionId
             });
 
             localStorage.setItem(SAVED_ICON_KEY, selectedIcon.toString());

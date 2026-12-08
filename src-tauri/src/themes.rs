@@ -83,13 +83,16 @@ fn validate_css(css: &str) -> Result<(), String> {
 
 #[tauri::command]
 pub fn read_client_theme_css(path: String) -> Result<String, String> {
-    let path = PathBuf::from(path);
-    if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("css")) {
+    let path = fs::canonicalize(path).map_err(|e| e.to_string())?;
+    if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("css")) || !path.is_file() {
         return Err("Choose a CSS file".into());
     }
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let mut css = String::new();
     file.take(200_001).read_to_string(&mut css).map_err(|e| e.to_string())?;
+    if crate::lcu::parse_lockfile(&css).is_some() {
+        return Err("Choose a CSS file".into());
+    }
     validate_css(&css)?;
     Ok(css)
 }

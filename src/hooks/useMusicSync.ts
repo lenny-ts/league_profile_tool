@@ -127,7 +127,7 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
         const idle = truncateBio(musicBio.idleText.trim() || DEFAULT_IDLE_BIO);
         if (!idle) return;
         try {
-            await invoke("update_bio", { port: lcu.port, token: lcu.token, newBio: idle });
+            await invoke("update_bio", { sessionId: lcu.sessionId, newBio: idle });
             lastAutoBioRef.current = idle;
             addLog(`Music idle bio restored: "${idle}"`);
         } catch (err) {
@@ -157,7 +157,7 @@ export function useMusicSync(lcu: LcuInfo | null, addLog: (msg: string) => void)
                 }
 
                 if (!nextBio || nextBio === lastAutoBioRef.current) return;
-                pendingBioWriteRef.current = invoke("update_bio", { port: lcu.port, token: lcu.token, newBio: nextBio });
+                pendingBioWriteRef.current = invoke("update_bio", { sessionId: lcu.sessionId, newBio: nextBio });
                 await pendingBioWriteRef.current;
                 if (cancelled) return;
                 lastAutoBioRef.current = nextBio;

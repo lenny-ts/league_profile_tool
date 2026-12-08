@@ -7,12 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Preset backups**: Export presets to JSON and preview a validated backup before merging or replacing saved presets ([#1022](https://github.com/lenny-ts/league_profile_tool/issues/1022)).
+- **Auto-Enforcer categories**: Configure bio/status, icon, tokens/title, rank/challenge stats, and background independently. The global toggle and existing settings continue to work ([#1023](https://github.com/lenny-ts/league_profile_tool/issues/1023)).
+- **Friend removal review**: Review the selected Riot IDs before confirming, and see which removals succeeded or failed afterward ([#1024](https://github.com/lenny-ts/league_profile_tool/issues/1024)).
+- **Analytics consent**: Installation analytics are off until enabled in Settings, where the recipient and payload are disclosed ([#1021](https://github.com/lenny-ts/league_profile_tool/issues/1021)).
+
+### Security
+- **League client credentials**: Rust resolves the lockfile credentials and verifies the client session before making requests. The webview no longer receives the port or token ([#1015](https://github.com/lenny-ts/league_profile_tool/issues/1015)).
+
 ### Fixed
-- **Last.fm profiles**: Malformed percent encoding in profile URLs no longer crashes the music settings.
-- **Analytics heartbeat**: Clear the request timeout after failed as well as successful requests.
+- **Friend Manager**: Incomplete records use safe display defaults and entries without a usable ID are skipped ([#1018](https://github.com/lenny-ts/league_profile_tool/issues/1018), [PR #1041](https://github.com/lenny-ts/league_profile_tool/pull/1041) by [@sarthak-jain03](https://github.com/sarthak-jain03)). Refreshing removes stale selections, disconnecting clears them, and bulk removal only targets friends in the current list ([#1017](https://github.com/lenny-ts/league_profile_tool/issues/1017), [PR #1052](https://github.com/lenny-ts/league_profile_tool/pull/1052) by [@qq2514568380](https://github.com/qq2514568380)).
+- **Lobby invitations**: Create a lobby only when the League client reports that no lobby exists. Other lookup failures stop the invitation and are reported ([#1019](https://github.com/lenny-ts/league_profile_tool/issues/1019), [PR #1053](https://github.com/lenny-ts/league_profile_tool/pull/1053) by [@rwits08](https://github.com/rwits08)).
+- **Profile presets**: A failed save or delete no longer blocks later changes. A preset saved to fallback storage is recovered on the next launch ([#1020](https://github.com/lenny-ts/league_profile_tool/issues/1020), [PR #1051](https://github.com/lenny-ts/league_profile_tool/pull/1051) by [@qq2514568380](https://github.com/qq2514568380)).
+- **Profile backgrounds**: Applying a Riot background clears an installed custom background even when its local marker is missing ([#1016](https://github.com/lenny-ts/league_profile_tool/issues/1016), [PR #1050](https://github.com/lenny-ts/league_profile_tool/pull/1050) by [@qq2514568380](https://github.com/qq2514568380)). Auto-Enforcer now uses the canonical background endpoint ([#1014](https://github.com/lenny-ts/league_profile_tool/issues/1014), [PR #1039](https://github.com/lenny-ts/league_profile_tool/pull/1039) by [@Hadikashif456](https://github.com/Hadikashif456)).
+- **Music Sync**: Disabling sync restores the idle bio after any track update already in progress ([#1027](https://github.com/lenny-ts/league_profile_tool/issues/1027), [PR #1054](https://github.com/lenny-ts/league_profile_tool/pull/1054) by [@iannini25](https://github.com/iannini25)).
+- **Settings reset**: Report which League client operations failed and keep local settings and Pengu overrides available for retry ([#1029](https://github.com/lenny-ts/league_profile_tool/issues/1029), [PR #1049](https://github.com/lenny-ts/league_profile_tool/pull/1049) by [@pranjul332](https://github.com/pranjul332)).
+- **Chat profile updates**: Skip writes when the current profile cannot be read or parsed, so unrelated fields are preserved ([#1030](https://github.com/lenny-ts/league_profile_tool/issues/1030), [PR #1038](https://github.com/lenny-ts/league_profile_tool/pull/1038) by [@Mustikx](https://github.com/Mustikx)).
+- **Last.fm profiles**: Malformed percent encoding in profile URLs no longer crashes the music settings ([PR #1031](https://github.com/lenny-ts/league_profile_tool/pull/1031) by [@pranjul332](https://github.com/pranjul332)).
+- **Analytics heartbeat**: Clear the request timeout after failed as well as successful requests ([PR #1026](https://github.com/lenny-ts/league_profile_tool/pull/1026) by [@etolip](https://github.com/etolip)).
 
 ### Changed
-- Updated frontend, Rust, and GitHub Actions dependencies, including security updates for the development toolchain.
+- **Dependencies**: Updated the frontend group ([#1042](https://github.com/lenny-ts/league_profile_tool/pull/1042)), Jest DOM ([#1044](https://github.com/lenny-ts/league_profile_tool/pull/1044)), jsdom ([#1045](https://github.com/lenny-ts/league_profile_tool/pull/1045)), zip ([#1046](https://github.com/lenny-ts/league_profile_tool/pull/1046)), sysinfo ([#1047](https://github.com/lenny-ts/league_profile_tool/pull/1047)), and the Windows bindings ([#1048](https://github.com/lenny-ts/league_profile_tool/pull/1048)) through [Dependabot](https://github.com/apps/dependabot). Use a supported Node.js LTS release, starting with 22.22.2.
+- **Contributors**: The README now uses contrib.rocks and links to the GitHub contributors graph, replacing the manually generated list maintained by the CLI in [PR #1043](https://github.com/lenny-ts/league_profile_tool/pull/1043).
+
+Thanks to [@lenny-ts](https://github.com/lenny-ts) for reporting the issues and coordinating the fixes.
 
 ## [2.0.2] - 2026-11-30
 

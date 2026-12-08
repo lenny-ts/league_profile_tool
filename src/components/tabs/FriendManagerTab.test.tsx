@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import FriendManagerTab from './FriendManagerTab';
 
 describe('FriendManagerTab', () => {
-    const mockLcu = { port: '1234', token: 'secret' };
+    const mockLcu = { sessionId: 1234 };
     const mockShowToast = vi.fn();
     const mockAddLog = vi.fn();
     const mockLcuRequest = vi.fn();
@@ -195,12 +195,12 @@ it('should ignore friends with invalid IDs', async () => {
         expect(screen.getByText('0')).toBeDefined();
     });
 
-    it('should prompt and delete selected friends list via LCU delete endpoints', async () => {
-        vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    it('reviews exact Riot IDs, lets the user cancel, and reports partial failures', async () => {
         mockLcuRequest
-            .mockResolvedValueOnce(mockFriends) // initial fetch
-            .mockResolvedValueOnce({}) // delete friend 1
-            .mockResolvedValueOnce([]); // refresh list after delete
+            .mockResolvedValueOnce(mockFriends)
+            .mockResolvedValueOnce({})
+            .mockRejectedValueOnce(new Error('Client refused removal'))
+            .mockResolvedValueOnce([mockFriends[1]]);
 
         render(
             <FriendManagerTab 
@@ -211,19 +211,25 @@ it('should ignore friends with invalid IDs', async () => {
             />
         );
 
-        const friend1 = await screen.findByText(/Friend One/);
-        const friendBtn = friend1.closest('button');
-        if (!friendBtn) throw new Error('Friend selection item not found');
-        
-        fireEvent.click(friendBtn);
-
+        await screen.findByText('Friend One#EUW');
+        fireEvent.click(screen.getByText('SELECT ALL VISIBLE'));
         const deleteBtn = screen.getByText(/DELETE SELECTED/);
         fireEvent.click(deleteBtn);
+        const review = screen.getByRole('region', { name: 'Review friend removal' });
+        expect(within(review).getByText('Friend One#EUW')).toBeInTheDocument();
+        expect(within(review).getByText('Friend Two#NA')).toBeInTheDocument();
+        fireEvent.click(within(review).getByRole('button', { name: 'Cancel' }));
+        expect(mockLcuRequest).toHaveBeenCalledTimes(1);
 
-        expect(window.confirm).toHaveBeenCalled();
+        fireEvent.click(deleteBtn);
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
         await waitFor(() => {
             expect(mockLcuRequest).toHaveBeenCalledWith('DELETE', '/lol-chat/v1/friends/friend-1');
-            expect(mockShowToast).toHaveBeenCalledWith('Successfully removed 1 friends.', 'success');
+            expect(mockLcuRequest).toHaveBeenCalledWith('DELETE', '/lol-chat/v1/friends/friend-2');
+            expect(mockShowToast).toHaveBeenCalledWith('Removed 1 of 2 friends. See removal results.', 'error');
         });
+        const results = screen.getByRole('region', { name: 'Friend removal results' });
+        expect(within(results).getByText('Friend One#EUW: Removed')).toBeInTheDocument();
+        expect(within(results).getByText('Friend Two#NA: Failed')).toBeInTheDocument();
     });
 });

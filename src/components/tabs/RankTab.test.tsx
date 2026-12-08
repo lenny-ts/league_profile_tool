@@ -26,7 +26,7 @@ describe('RankTab', () => {
         });
 
         return {
-            lcu: { port: '1234', token: 'secret' },
+            lcu: { sessionId: 1234 },
             showToast: vi.fn(),
             addLog: vi.fn(),
             lcuRequest

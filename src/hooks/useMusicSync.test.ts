@@ -78,7 +78,7 @@ describe('useMusicSync hook', () => {
             json: async () => mockTrack
         } as Response);
 
-        const { result } = renderHook(() => useMusicSync({ port: '1234', token: 'secret' }, mockAddLog));
+        const { result } = renderHook(() => useMusicSync({ sessionId: 1234 }, mockAddLog));
 
         await act(async () => {
             result.current.setMusicBio(prev => ({
@@ -125,7 +125,7 @@ describe('useMusicSync hook', () => {
             }
         });
 
-        const { result } = renderHook(() => useMusicSync({ port: '1234', token: 'secret' }, mockAddLog));
+        const { result } = renderHook(() => useMusicSync({ sessionId: 1234 }, mockAddLog));
         await waitFor(() => {
             expect(invoke).toHaveBeenCalledWith('update_bio', expect.objectContaining({
                 newBio: 'Listening to Track - Artist'
@@ -148,7 +148,7 @@ describe('useMusicSync hook', () => {
 
     it('should restore idle bio when applyIdleBio is called', async () => {
         const { invoke } = await import('@tauri-apps/api/core');
-        const { result } = renderHook(() => useMusicSync({ port: '1234', token: 'secret' }, mockAddLog));
+        const { result } = renderHook(() => useMusicSync({ sessionId: 1234 }, mockAddLog));
 
         await act(async () => {
             await result.current.applyIdleBio();

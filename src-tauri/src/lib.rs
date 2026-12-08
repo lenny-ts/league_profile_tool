@@ -14,6 +14,7 @@ use tauri::{
 
 use std::sync::Mutex;
 use std::fs;
+use std::io::Read;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
@@ -85,8 +86,22 @@ fn load_presets(state: tauri::State<AppSettings>) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn get_lcu_connection() -> Result<lcu::LcuInfo, String> {
-    lcu::find_lcu_info().ok_or_else(|| "League of Legends is not running or lockfile not found".to_string())
+async fn get_lcu_connection() -> Result<LcuConnection, String> {
+    let info = resolve_lcu().await?;
+    Ok(LcuConnection { session_id: info.pid })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LcuConnection {
+    session_id: u32,
+}
+
+async fn resolve_lcu() -> Result<lcu::LcuInfo, String> {
+    tauri::async_runtime::spawn_blocking(lcu::find_lcu_info)
+        .await
+        .map_err(|_| "Could not check the League client connection".to_string())?
+        .ok_or_else(|| "League of Legends is not running or lockfile not found".to_string())
 }
 
 fn is_allowed_lcu_request(method: &str, endpoint: &str) -> bool {
@@ -103,6 +118,7 @@ fn is_allowed_lcu_request(method: &str, endpoint: &str) -> bool {
             | ("PUT", "/lol-summoner/v1/current-summoner/summoner-profile")
             | ("GET", "/lol-summoner/v1/current-summoner/summoner-profile")
             | ("GET", "/lol-summoner/v1/current-summoner")
+            | ("PUT", "/lol-summoner/v1/current-summoner/icon")
             | ("GET", "/lol-ranked/v1/current-ranked-stats")
             | ("POST", "/lol-lobby/v2/lobby")
             | ("POST", "/lol-lobby/v2/lobby/invitations")
@@ -117,18 +133,15 @@ fn is_allowed_lcu_request(method: &str, endpoint: &str) -> bool {
         return true;
     }
 
-    // Prefix matches for endpoints with IDs or dynamic paths
-    if method == "DELETE" && endpoint.starts_with("/lol-chat/v1/friends/") {
-        return true;
-    }
-    if method == "PUT" && endpoint.starts_with("/lol-summoner/v1/current-summoner/icon") {
-        return true;
-    }
-    if method == "GET" && endpoint.starts_with("/lol-regalia/v3/inventory/") {
-        return true;
-    }
-
-    false
+    let id = match method {
+        "DELETE" => endpoint.strip_prefix("/lol-chat/v1/friends/"),
+        "GET" => endpoint.strip_prefix("/lol-regalia/v3/inventory/"),
+        _ => None,
+    };
+    id.is_some_and(|id| {
+        !id.is_empty() && id != "." && !id.contains("..")
+            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_.@".contains(&byte))
+    })
 }
 
 use std::sync::OnceLock;
@@ -140,6 +153,7 @@ fn get_client() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .danger_accept_invalid_certs(true)
             .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(10))
             .build()
             .expect("Failed to create LCU client")
@@ -151,25 +165,24 @@ async fn lcu_request(
     method: String,
     endpoint: String,
     body: Option<serde_json::Value>,
-    port: String,
-    token: String
+    session_id: u32,
 ) -> Result<serde_json::Value, String> {
     let method = method.trim().to_uppercase();
     let endpoint = endpoint.trim().to_string();
     if endpoint.is_empty() || !endpoint.starts_with('/') || endpoint.contains("..") {
         return Err("Invalid endpoint".to_string());
     }
-    if token.trim().is_empty() {
-        return Err("Missing token".to_string());
-    }
-    let port_num = port.parse::<u16>().map_err(|_| "Invalid port".to_string())?;
     if !is_allowed_lcu_request(&method, &endpoint) {
         return Err("Endpoint not allowed".to_string());
     }
+    let info = resolve_lcu().await?;
+    if info.pid != session_id {
+        return Err("League client session changed".to_string());
+    }
 
     let client = get_client();
-    let url = format!("https://127.0.0.1:{}{}", port_num, endpoint);
-    let auth = lcu::get_auth_header(&token);
+    let url = format!("https://127.0.0.1:{}{}", info.port, endpoint);
+    let auth = lcu::get_auth_header(&info.token);
 
     let mut request = match method.as_str() {
         "GET" => client.get(&url),
@@ -214,14 +227,60 @@ async fn lcu_request(
 }
 
 #[tauri::command]
-async fn update_bio(port: String, token: String, new_bio: String) -> Result<String, String> {
+async fn update_bio(session_id: u32, new_bio: String) -> Result<String, String> {
     lcu_request(
         "PUT".to_string(),
         "/lol-chat/v1/me".to_string(),
         Some(json!({"statusMessage": new_bio})),
-        port,
-        token
+        session_id,
     ).await.map(|_| "Bio updated successfully!".to_string())
+}
+
+#[cfg(test)]
+mod lcu_tests {
+    use super::*;
+
+    #[test]
+    fn exposes_only_the_session_id() {
+        assert_eq!(json!(LcuConnection { session_id: 42 }), json!({ "sessionId": 42 }));
+    }
+
+    #[test]
+    fn limits_dynamic_endpoints_to_one_id_segment() {
+        assert!(is_allowed_lcu_request("DELETE", "/lol-chat/v1/friends/friend-1"));
+        assert!(is_allowed_lcu_request("PUT", "/lol-summoner/v1/current-summoner/icon"));
+        assert!(is_allowed_lcu_request("GET", "/lol-regalia/v3/inventory/banner"));
+        for endpoint in [
+            "/lol-chat/v1/friends/",
+            "/lol-chat/v1/friends/%2e%2e",
+            "/lol-chat/v1/friends/id/anything",
+            "/lol-chat/v1/friends/id?param=1",
+        ] {
+            assert!(!is_allowed_lcu_request("DELETE", endpoint));
+        }
+        assert!(!is_allowed_lcu_request("PUT", "/lol-summoner/v1/current-summoner/icon/extra"));
+        assert!(!is_allowed_lcu_request("POST", "/lol-chat/v1/friends/friend-1"));
+    }
+
+    #[test]
+    fn file_imports_reject_lockfile_contents() {
+        let lockfile = b"LeagueClient:42:2999:example:https";
+        assert!(!matches_background_format("png", lockfile));
+
+        let base = std::env::temp_dir().join(format!("lpt-import-test-{}", std::process::id()));
+        let json_path = base.with_extension("json");
+        let css_path = base.with_extension("css");
+        fs::write(&json_path, lockfile).unwrap();
+        fs::write(&css_path, lockfile).unwrap();
+
+        let json = read_json_file(json_path.to_string_lossy().into_owned());
+        let css = read_client_theme_css(css_path.to_string_lossy().into_owned());
+        fs::remove_file(json_path).unwrap();
+        fs::remove_file(css_path).unwrap();
+
+        assert!(json.is_err());
+        assert!(css.is_err());
+    }
 }
 
 #[tauri::command]
@@ -244,12 +303,20 @@ fn force_quit(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn read_text_file(path: String) -> Result<String, String> {
-    let trimmed = path.trim();
-    if trimmed.is_empty() {
-        return Err("Missing path".to_string());
+fn read_json_file(path: String) -> Result<String, String> {
+    const MAX_BYTES: u64 = 2 * 1024 * 1024;
+    let path = fs::canonicalize(path.trim()).map_err(|e| e.to_string())?;
+    if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json")) || !path.is_file() {
+        return Err("Choose a JSON file".to_string());
     }
-    fs::read_to_string(trimmed).map_err(|e| e.to_string())
+    let file = fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut content = String::new();
+    file.take(MAX_BYTES + 1).read_to_string(&mut content).map_err(|e| e.to_string())?;
+    if content.len() as u64 > MAX_BYTES {
+        return Err("File is too large".to_string());
+    }
+    serde_json::from_str::<serde_json::Value>(&content).map_err(|e| format!("Invalid JSON: {e}"))?;
+    Ok(content)
 }
 
 async fn write_pengu_plugins(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -348,14 +415,7 @@ fn save_custom_background(app: tauri::AppHandle, source_path: Option<String>, fi
             return Err("Supported formats: PNG, JPG, WEBP and GIF".to_string());
         }
         let header = fs::read(&source).map_err(|e| format!("Cannot read selected image: {}", e))?;
-        let valid_signature = match extension.as_str() {
-            "png" => header.starts_with(b"\x89PNG\r\n\x1a\n"),
-            "jpg" | "jpeg" => header.starts_with(&[0xff, 0xd8, 0xff]),
-            "gif" => header.starts_with(b"GIF87a") || header.starts_with(b"GIF89a"),
-            "webp" => header.len() >= 12 && &header[0..4] == b"RIFF" && &header[8..12] == b"WEBP",
-            _ => false,
-        };
-        if !valid_signature {
+        if !matches_background_format(&extension, &header) {
             return Err("Selected file content does not match its image format".to_string());
         }
         for old_extension in ["png", "jpg", "jpeg", "webp", "gif"] {
@@ -389,6 +449,16 @@ fn save_custom_background(app: tauri::AppHandle, source_path: Option<String>, fi
     Ok(asset_name)
 }
 
+fn matches_background_format(extension: &str, data: &[u8]) -> bool {
+    match extension {
+        "png" => data.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "jpg" | "jpeg" => data.starts_with(&[0xff, 0xd8, 0xff]),
+        "gif" => data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a"),
+        "webp" => data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WEBP"),
+        _ => false,
+    }
+}
+
 #[tauri::command]
 fn read_custom_background_preview(path: String) -> Result<String, String> {
     let source = PathBuf::from(path.trim());
@@ -405,6 +475,9 @@ fn read_custom_background_preview(path: String) -> Result<String, String> {
         _ => return Err("Unsupported image format".to_string()),
     };
     let bytes = fs::read(source).map_err(|e| format!("Cannot read selected image: {}", e))?;
+    if !matches_background_format(&extension, &bytes) {
+        return Err("Selected file content does not match its image format".to_string());
+    }
     Ok(format!("data:{};base64,{}", mime, BASE64.encode(bytes)))
 }
 
@@ -609,7 +682,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_lcu_connection, update_bio, set_minimize_to_tray, get_minimize_to_tray, lcu_request, save_logs_to_path, force_quit, load_presets, save_presets, read_text_file, install_pengu_plugin, setup_pengu, ensure_pengu_running, list_library_themes, save_library_theme, delete_library_theme, save_client_theme, get_client_theme, read_client_theme_css, clear_client_theme, open_pengu_plugins_folder, save_rank_config, save_custom_background, read_custom_background_preview, clear_custom_background])
+        .invoke_handler(tauri::generate_handler![get_lcu_connection, update_bio, set_minimize_to_tray, get_minimize_to_tray, lcu_request, save_logs_to_path, force_quit, load_presets, save_presets, read_json_file, install_pengu_plugin, setup_pengu, ensure_pengu_running, list_library_themes, save_library_theme, delete_library_theme, save_client_theme, get_client_theme, read_client_theme_css, clear_client_theme, open_pengu_plugins_folder, save_rank_config, save_custom_background, read_custom_background_preview, clear_custom_background])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_, _| {});

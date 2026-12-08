@@ -11,9 +11,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "coverage": "vitest run --coverage",
-    "contributors:add": "all-contributors add",
-    "contributors:generate": "all-contributors generate"
+    "coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -28,7 +26,6 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@all-contributors/cli": "^7.2.0",
     "@tauri-apps/cli": "^2.13.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

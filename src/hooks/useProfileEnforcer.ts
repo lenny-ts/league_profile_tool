@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { LcuInfo } from './useLcu';
 import { patchChatLol, LcuRequestFn } from '../utils/chatMe';
+import { AutoEnforceCategory, isAutoEnforceEnabled, readAutoEnforceCategories } from '../utils/autoEnforceSettings';
 import {
-    SAVED_AUTO_ENFORCE_KEY,
-    SAVED_ENFORCE_OFFLINE_KEY,
     SAVED_AVAILABILITY_KEY,
     SAVED_BIO_KEY,
     SAVED_ICON_KEY,
@@ -63,6 +62,7 @@ export function useProfileEnforcer(
 
     useEffect(() => {
         if (!lcu) return;
+        let active = true;
 
         const runSilent = async (
             name: string,
@@ -188,13 +188,11 @@ export function useProfileEnforcer(
         };
 
         const enforceProfile = async () => {
-            if (!sessionActive.current || cycleRunningRef.current) return;
+            if (!active || !sessionActive.current || cycleRunningRef.current) return;
 
             // Check autoEnforce on every cycle so toggling it in Settings
             // takes effect within one interval without needing a reconnect.
-            const autoEnforce = localStorage.getItem(SAVED_AUTO_ENFORCE_KEY) === 'true'
-                || localStorage.getItem(SAVED_ENFORCE_OFFLINE_KEY) === 'true';
-            if (!autoEnforce) return;
+            if (!isAutoEnforceEnabled()) return;
 
             cycleRunningRef.current = true;
 
@@ -205,11 +203,18 @@ export function useProfileEnforcer(
                     hasLoggedInitial.current = true;
                 }
 
-                await enforceIcon(lcuRequest, isInitial, runSilent);
-                await enforceStatusAndBio(lcuRequest, musicSyncActiveRef.current, isInitial, runSilent, addLog);
-                await enforceTokensAndTitle(lcuRequest, isInitial, runSilent, addLog);
-                await enforceRankAndChallenge(lcuRequest, isInitial, runSilent);
-                await enforceBackground(lcuRequest, isInitial, runSilent, addLog);
+                const enabled = (category: AutoEnforceCategory) =>
+                    active && isAutoEnforceEnabled() && readAutoEnforceCategories()[category] !== false;
+                const requestFor = (category: AutoEnforceCategory): LcuRequestFn =>
+                    (method, endpoint, body) => {
+                        if (!enabled(category)) return Promise.reject(new Error("Auto-Enforcer category disabled"));
+                        return body === undefined ? lcuRequest(method, endpoint) : lcuRequest(method, endpoint, body);
+                    };
+                if (enabled('icon')) await enforceIcon(requestFor('icon'), isInitial, runSilent);
+                if (enabled('status')) await enforceStatusAndBio(requestFor('status'), musicSyncActiveRef.current, isInitial, runSilent, addLog);
+                if (enabled('tokens')) await enforceTokensAndTitle(requestFor('tokens'), isInitial, runSilent, addLog);
+                if (enabled('rank')) await enforceRankAndChallenge(requestFor('rank'), isInitial, runSilent);
+                if (enabled('background')) await enforceBackground(requestFor('background'), isInitial, runSilent, addLog);
 
                 if (isInitial) {
                     addLog("Auto-Enforcer restoration flow completed.");
@@ -226,6 +231,7 @@ export function useProfileEnforcer(
         const interval = setInterval(enforceProfile, ENFORCE_INTERVAL_MS);
 
         return () => {
+            active = false;
             clearTimeout(initialTimer);
             clearInterval(interval);
         };

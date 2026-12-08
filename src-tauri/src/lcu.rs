@@ -2,12 +2,11 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 use std::fs;
 use std::path::PathBuf;
 use base64::{Engine as _, engine::general_purpose};
-use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct LcuInfo {
-    pub port: String,
+    pub pid: u32,
+    pub port: u16,
     pub token: String,
 }
 
@@ -63,18 +62,48 @@ pub fn find_lcu_info() -> Option<LcuInfo> {
 
 fn read_lockfile(path: &std::path::Path) -> Option<LcuInfo> {
     let contents = fs::read_to_string(path).ok()?;
-    let parts: Vec<&str> = contents.split(':').collect();
-    if parts.len() >= 5 {
-        Some(LcuInfo {
-            port:  parts[2].to_string(),
-            token: parts[3].to_string(),
-        })
-    } else {
-        None
+    parse_lockfile(&contents)
+}
+
+pub fn parse_lockfile(contents: &str) -> Option<LcuInfo> {
+    let mut fields = contents.trim_end().split(':');
+    let process = fields.next()?;
+    let pid: u32 = fields.next()?.parse().ok()?;
+    let port: u16 = fields.next()?.parse().ok()?;
+    let token = fields.next()?;
+    if process.is_empty() || pid == 0 || port == 0 || token.is_empty()
+        || !token.bytes().all(|byte| byte.is_ascii_graphic())
+        || fields.next()? != "https" || fields.next().is_some()
+    {
+        return None;
     }
+    Some(LcuInfo { pid, port, token: token.to_owned() })
 }
 
 pub fn get_auth_header(token: &str) -> String {
     let auth = format!("riot:{}", token);
     format!("Basic {}", general_purpose::STANDARD.encode(auth))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_lockfile_fields() {
+        let info = parse_lockfile("LeagueClient:42:2999:example:https\r\n").unwrap();
+        assert_eq!((info.pid, info.port, info.token.as_str()), (42, 2999, "example"));
+        for invalid in [
+            "LeagueClient:42:2999",
+            "LeagueClient:abc:2999:example:https",
+            "LeagueClient:42:65536:example:https",
+            "LeagueClient:42:0:example:https",
+            "LeagueClient:42:2999::https",
+            "LeagueClient:42:2999:ex ample:https",
+            "LeagueClient:42:2999:example:http",
+            "LeagueClient:42:2999:example:https:extra",
+        ] {
+            assert!(parse_lockfile(invalid).is_none());
+        }
+    }
 }

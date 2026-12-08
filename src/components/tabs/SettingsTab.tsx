@@ -3,9 +3,11 @@ import { RefreshCw, Cpu, Trash2, X, Check, Download, Upload, Puzzle, FolderOpen,
 import { enable, disable } from "@tauri-apps/plugin-autostart";
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { SAVED_AUTO_ENFORCE_KEY, SAVED_ENFORCE_OFFLINE_KEY, SAVED_ICON_KEY, ALL_SAVED_KEYS, PENGU_PLUGIN_INSTALLED_KEY, PENGU_OVERVIEW_OVERRIDE_KEY, SAVED_RANK_QUEUE_KEY, SAVED_RANK_TIER_KEY, SAVED_RANK_DIV_KEY, SAVED_RANK_LP_KEY, SAVED_LAST_SEASON_RANK_KEY, SAVED_RANK_BORDER_KEY, SAVED_RANK_BANNER_KEY, SAVED_OVERVIEW_CARDS_KEY, SAVED_CUSTOM_BACKGROUND_KEY, SAVED_WINDOW_SIZE_KEY } from '../../storageKeys';
+import { AUTO_ENFORCE_CATEGORIES_KEY, SAVED_AUTO_ENFORCE_KEY, SAVED_ENFORCE_OFFLINE_KEY, SAVED_ICON_KEY, ALL_SAVED_KEYS, PENGU_PLUGIN_INSTALLED_KEY, PENGU_OVERVIEW_OVERRIDE_KEY, SAVED_RANK_QUEUE_KEY, SAVED_RANK_TIER_KEY, SAVED_RANK_DIV_KEY, SAVED_RANK_LP_KEY, SAVED_LAST_SEASON_RANK_KEY, SAVED_RANK_BORDER_KEY, SAVED_RANK_BANNER_KEY, SAVED_OVERVIEW_CARDS_KEY, SAVED_CUSTOM_BACKGROUND_KEY, SAVED_WINDOW_SIZE_KEY } from '../../storageKeys';
 import { patchChatLol } from '../../utils/chatMe';
 import { applyWindowSizePreset, getSavedWindowSizePreset, WINDOW_SIZE_PRESETS, WindowSizePreset } from '../../utils/windowSize';
+import { AUTO_ENFORCE_CATEGORIES, AutoEnforceCategory, isAutoEnforceEnabled, readAutoEnforceCategories } from '../../utils/autoEnforceSettings';
+import { useAppStore } from '../../store';
 
 const MAX_STORAGE_VALUE_LENGTH = 10000;
 
@@ -50,7 +52,10 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     latestVersion, clientVersion, addLog,
     showToast, lcuRequest
 }) => {
-    const [autoEnforce, setAutoEnforce] = useState(() => localStorage.getItem(SAVED_AUTO_ENFORCE_KEY) === 'true');
+    const [autoEnforce, setAutoEnforce] = useState(isAutoEnforceEnabled);
+    const [enforceCategories, setEnforceCategories] = useState(readAutoEnforceCategories);
+    const analyticsEnabled = useAppStore(state => state.analyticsEnabled);
+    const setAnalyticsEnabled = useAppStore(state => state.setAnalyticsEnabled);
     const [pluginInstalled, setPluginInstalled] = useState(() => localStorage.getItem(PENGU_PLUGIN_INSTALLED_KEY) === 'true');
     const [windowSizePreset, setWindowSizePreset] = useState<WindowSizePreset>(getSavedWindowSizePreset);
 
@@ -71,10 +76,10 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     const toggleAutoEnforce = (checked: boolean) => {
         setAutoEnforce(checked);
         localStorage.setItem(SAVED_AUTO_ENFORCE_KEY, checked.toString());
+        localStorage.removeItem(SAVED_ENFORCE_OFFLINE_KEY);
         if (checked) {
             addLog(`Auto-Enforcer enabled.`);
         } else {
-            localStorage.removeItem(SAVED_ENFORCE_OFFLINE_KEY);
             addLog(`Auto-Enforcer disabled.`);
         }
     };
@@ -148,6 +153,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         if (resetChecks.enforcer) {
             ALL_SAVED_KEYS.forEach(key => localStorage.removeItem(key));
             setAutoEnforce(false);
+            setEnforceCategories({});
         }
 
         if (resetChecks.rank) {
@@ -293,7 +299,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             });
             if (!path) return;
             const target = Array.isArray(path) ? path[0] : path;
-            const text = await invoke<string>("read_text_file", { path: target });
+            const text = await invoke<string>("read_json_file", { path: target });
             const data = JSON.parse(text) as Record<string, string | null>;
             ALL_SAVED_KEYS.forEach(key => {
                 if (key in data) {
@@ -304,7 +310,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     }
                 }
             });
-            setAutoEnforce(localStorage.getItem(SAVED_AUTO_ENFORCE_KEY) === 'true');
+            setAutoEnforce(isAutoEnforceEnabled());
+            setEnforceCategories(readAutoEnforceCategories());
             addLog("Settings imported successfully.");
             showToast?.("Settings imported! Restart for full effect.", "success");
         } catch (err) {
@@ -377,17 +384,45 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     </select>
                 </div>
 
-                <button type="button" className="settings-row ui-settings-row" onClick={() => toggleAutoEnforce(!autoEnforce)}>
+                <button type="button" className="settings-row ui-settings-row" aria-pressed={autoEnforce} onClick={() => toggleAutoEnforce(!autoEnforce)}>
                     <div className="settings-info">
                         <span className="settings-label">Auto-Restore Profile</span>
                         <p className="settings-desc">Automatically re-apply profile overrides (rank, icons, status) when the League Client opens.</p>
                     </div>
-                    <span className="switch">
-                        <span className="sr-only">Toggle Auto Restore</span>
-                        <input type="checkbox" checked={autoEnforce} readOnly />
+                    <span className="switch" aria-hidden="true">
+                        <input type="checkbox" checked={autoEnforce} readOnly tabIndex={-1} />
                         <span className="slider"></span>
                     </span>
                 </button>
+                <fieldset className="settings-row ui-settings-row" style={{ flexWrap: 'wrap' }}>
+                    <legend>Auto-Enforcer categories</legend>
+                    {(Object.keys(AUTO_ENFORCE_CATEGORIES) as AutoEnforceCategory[]).map(category => (
+                        <label key={category}>
+                            <input
+                                type="checkbox"
+                                checked={enforceCategories[category] !== false}
+                                onChange={event => {
+                                    const next = { ...enforceCategories, [category]: event.target.checked };
+                                    localStorage.setItem(AUTO_ENFORCE_CATEGORIES_KEY, JSON.stringify(next));
+                                    setEnforceCategories(next);
+                                }}
+                            /> {AUTO_ENFORCE_CATEGORIES[category]}
+                        </label>
+                    ))}
+                </fieldset>
+
+                <label className="settings-row ui-settings-row">
+                    <span className="settings-info">
+                        <span className="settings-label">Share installation analytics</span>
+                        <span className="settings-desc">
+                            Optional. Sends a random installation ID to freakanalytics.duckdns.org at startup and every two minutes. No Riot profile data is included.
+                        </span>
+                    </span>
+                    <span className="switch">
+                        <input type="checkbox" checked={analyticsEnabled} onChange={event => setAnalyticsEnabled(event.target.checked)} />
+                        <span className="slider"></span>
+                    </span>
+                </label>
 
                 {showResetConfirm ? (
                     <div style={{ marginTop: '10px', padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.18)', borderRadius: '10px' }}>

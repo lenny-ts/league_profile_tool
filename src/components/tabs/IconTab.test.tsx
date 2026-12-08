@@ -11,7 +11,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 describe('IconTab', () => {
     const mockProps = {
-        lcu: { port: '1234', token: 'secret' },
+        lcu: { sessionId: 1234 },
         loading: false,
         showToast: vi.fn(),
         addLog: vi.fn(),

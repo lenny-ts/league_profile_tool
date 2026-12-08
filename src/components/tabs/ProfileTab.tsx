@@ -63,7 +63,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ lcu, showToast, addLog, lcuRequ
         try {
             const bioToApply = useIdleAsBio ? musicBio.idleText : bio;
             const truncated = truncateBio(bioToApply.trim());
-            await invoke("update_bio", { port: lcu.port, token: lcu.token, newBio: truncated });
+            await invoke("update_bio", { sessionId: lcu.sessionId, newBio: truncated });
             localStorage.setItem(SAVED_BIO_KEY, truncated);
             bioDirtyRef.current = false;
             addLog(`Bio updated: "${truncated}"`);

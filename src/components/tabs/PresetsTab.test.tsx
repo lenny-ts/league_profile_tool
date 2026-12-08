@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import PresetsTab from './PresetsTab';
 import {
     SAVED_AVAILABILITY_KEY,
@@ -15,11 +15,13 @@ import {
 vi.mock('@tauri-apps/api/core', () => ({
     invoke: vi.fn(),
 }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 
 import { invoke } from '@tauri-apps/api/core';
+import { open, save } from '@tauri-apps/plugin-dialog';
 
 describe('PresetsTab', () => {
-    const mockLcu = { port: '1234', token: 'secret' };
+    const mockLcu = { sessionId: 1234 };
     const mockShowToast = vi.fn();
     const mockAddLog = vi.fn();
     const mockLcuRequest = vi.fn();
@@ -85,6 +87,62 @@ describe('PresetsTab', () => {
             expect(screen.getByText('Classic Solo Queue')).toBeDefined();
             expect(invoke).toHaveBeenCalledWith('save_presets', { data: JSON.stringify(mockPresets) });
         });
+    });
+
+    it('exports a versioned backup of the saved presets', async () => {
+        vi.mocked(save).mockResolvedValueOnce('/tmp/presets.json');
+        render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Classic Solo Queue');
+        fireEvent.click(screen.getByRole('button', { name: 'Export presets' }));
+
+        await waitFor(() => {
+            expect(invoke).toHaveBeenCalledWith('save_logs_to_path', {
+                path: '/tmp/presets.json',
+                content: JSON.stringify({ version: 1, presets: mockPresets }, null, 2),
+            });
+        });
+    });
+
+    it('previews imports and merges without overwriting duplicate IDs', async () => {
+        const newPreset = { ...mockPresets[0], id: 'new-id', name: 'New preset' };
+        vi.mocked(open).mockResolvedValueOnce('/tmp/presets.json');
+        render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Classic Solo Queue');
+        vi.mocked(invoke).mockResolvedValueOnce(JSON.stringify({
+            version: 1, presets: [{ ...mockPresets[0], name: 'Same ID' }, newPreset, newPreset],
+        }));
+        fireEvent.click(screen.getByRole('button', { name: 'Import presets' }));
+
+        const preview = await screen.findByRole('region', { name: 'Preset import preview' });
+        expect(within(preview).getByText('New preset')).toBeInTheDocument();
+        expect(within(preview).getByText(/Duplicate entries skipped: 1/)).toBeInTheDocument();
+        expect(invoke).not.toHaveBeenCalledWith('save_presets', expect.anything());
+        fireEvent.click(within(preview).getByRole('button', { name: 'Merge presets' }));
+        await waitFor(() => expect(preview).not.toBeInTheDocument());
+        expect(screen.getByText('Classic Solo Queue')).toBeInTheDocument();
+        expect(screen.getByText('New preset')).toBeInTheDocument();
+        expect(screen.queryByText('Same ID')).not.toBeInTheDocument();
+    });
+
+    it('rejects invalid entries without writing and can replace with a valid empty backup', async () => {
+        vi.mocked(open).mockResolvedValue('/tmp/presets.json');
+        render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        await screen.findByText('Classic Solo Queue');
+        vi.mocked(invoke).mockResolvedValueOnce(JSON.stringify({
+            version: 1, presets: [{ ...mockPresets[0], tokens: 'invalid' }],
+        }));
+        fireEvent.click(screen.getByRole('button', { name: 'Import presets' }));
+
+        expect(await screen.findByText(/Entry 1.*invalid tokens/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Replace all presets' })).toBeDisabled();
+        expect(invoke).not.toHaveBeenCalledWith('save_presets', expect.anything());
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        vi.mocked(invoke).mockResolvedValueOnce(JSON.stringify({ version: 1, presets: [] }));
+        fireEvent.click(screen.getByRole('button', { name: 'Import presets' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Replace all presets' }));
+        expect(await screen.findByText('No presets saved yet.')).toBeInTheDocument();
+        expect(invoke).toHaveBeenCalledWith('save_presets', { data: '[]' });
     });
 
     it('should support saving the current profile status as a new preset', async () => {
@@ -174,7 +232,7 @@ describe('PresetsTab', () => {
         fireEvent.click(loadBtn);
 
         await waitFor(() => {
-            expect(invoke).toHaveBeenCalledWith('update_bio', { port: '1234', token: 'secret', newBio: 'Tryharding' });
+            expect(invoke).toHaveBeenCalledWith('update_bio', { sessionId: 1234, newBio: 'Tryharding' });
             expect(mockLcuRequest).toHaveBeenCalledWith('PUT', '/lol-chat/v1/me', { availability: 'dnd' });
             expect(mockLcuRequest).toHaveBeenCalledWith('PUT', '/lol-summoner/v1/current-summoner/icon', { profileIconId: 500 });
             expect(mockLcuRequest).toHaveBeenCalledWith('POST', '/lol-summoner/v1/current-summoner/summoner-profile', {

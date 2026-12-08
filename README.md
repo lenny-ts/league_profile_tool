@@ -70,7 +70,9 @@ Each feature has a short demo that you can start directly from the page:
 ## ✨ Main Features
 
 - **🗂️ Categorized Navigation**: Premium vertical sidebar with grouped categories (Customization, Enhancements, System).
-- **🧹 Smart Friend Manager**: Bulk delete friends with ease, featuring real-time Riot ID display (Name#Tag) and a detailed progress tracker.
+- **🧹 Smart Friend Manager**: Review exact Riot IDs before confirming bulk removal, then see the result for each friend.
+- **💾 Profile Presets**: Save, export, and preview JSON backups. Merge keeps existing presets on ID conflicts; replace loads only the selected backup.
+- **⚙️ Auto-Enforcer**: Set a global auto-restore switch and choose individual categories in Settings. Existing enabled installations keep restoring all categories until you change them.
 - **🏠 Live Profile Dashboard**: Redesigned home page with a live header displaying your current summoner icon, level, and Riot ID.
 - **🖼️ Profile Background**: Dedicated tab to set any champion skin as your profile background with lazy loading.
 - **🆕 Profile Tokens**: Customize your 3 challenge medals with a visual image picker powered by HD Community Dragon assets.
@@ -133,6 +135,8 @@ npm run tauri build
 
 ## 🔒 Security and Trust
 
+Installation analytics are off by default. If you enable **Share installation analytics** in Settings, the app sends a POST containing `{"userId":"<random installation UUID>"}` to `https://freakanalytics.duckdns.org/heartbeat` after startup and every two minutes. The payload does not include Riot profile data. Turning the setting off stops future heartbeats and removes the local identifier.
+
 This project uses automated checks and public reporting:
 
 - **CodeQL** for static security analysis
@@ -177,32 +181,11 @@ If the project is useful to you, you can support it here:
 
 ## 👥 Contributors
 
-<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
-<!-- prettier-ignore-start -->
-<!-- markdownlint-disable -->
-<table>
-  <tbody>
-    <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/lenny-ts"><img src="https://avatars.githubusercontent.com/u/74313264?v=4&size=100" width="100px" height="100px" alt="lenny-ts"/><br /><sub><b>lenny-ts</b></sub></a><br /><a href="https://github.com/lenny-ts/league_profile_tool/commits?author=lenny-ts" title="Code">💻</a> <a href="#design-lenny-ts" title="Design">🎨</a> <a href="#maintenance-lenny-ts" title="Maintenance">🚧</a></td>
-    </tr>
-  </tbody>
-  <tfoot>
-    <tr>
-      <td align="center" size="13px" colspan="7">
-        <img src="https://raw.githubusercontent.com/all-contributors/cli/1b8533af435da9854653492b1327a23a4dbd0a10/assets/logo-small.svg">
-          <a href="https://all-contributors.js.org/docs/en/bot/usage">Add your contributions</a>
-        </img>
-      </td>
-    </tr>
-  </tfoot>
-</table>
-
-<!-- markdownlint-restore -->
-<!-- prettier-ignore-end -->
-
-<!-- ALL-CONTRIBUTORS-LIST:END -->
-
-This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification.
+<p align="center">
+  <a href="https://github.com/lenny-ts/league_profile_tool/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=lenny-ts/league_profile_tool" alt="Contributors" />
+  </a>
+</p>
 
 ---
 

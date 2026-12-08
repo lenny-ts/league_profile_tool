@@ -24,7 +24,7 @@ describe('OverviewTab', () => {
     });
 
     const createProps = () => ({
-        lcu: { port: '1234', token: 'secret' },
+        lcu: { sessionId: 1234 },
         showToast: vi.fn(),
         addLog: vi.fn(),
         lcuRequest: vi.fn().mockImplementation((method, endpoint) => {

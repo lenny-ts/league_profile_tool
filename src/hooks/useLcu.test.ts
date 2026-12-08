@@ -36,7 +36,7 @@ describe('useLcu', () => {
     });
 
     it('should detect LCU connection', async () => {
-        const mockConnection = { port: '1234', token: 'secret' };
+        const mockConnection = { sessionId: 1234 };
         vi.mocked(invoke).mockResolvedValue(mockConnection);
 
         const { result } = renderHook(() => useLcu(mockAddLog));
@@ -50,7 +50,7 @@ describe('useLcu', () => {
 
     it('should detect LCU disconnection using timers', async () => {
         vi.useFakeTimers();
-        const mockConnection = { port: '1234', token: 'secret' };
+        const mockConnection = { sessionId: 1234 };
 
         // First call connects
         vi.mocked(invoke).mockResolvedValueOnce(mockConnection);
@@ -74,7 +74,7 @@ describe('useLcu', () => {
     });
 
     it('should perform lcuRequest correctly', async () => {
-        const mockConnection = { port: '1234', token: 'secret' };
+        const mockConnection = { sessionId: 1234 };
         vi.mocked(invoke).mockResolvedValue(mockConnection);
 
         const { result } = renderHook(() => useLcu(mockAddLog));
@@ -93,8 +93,7 @@ describe('useLcu', () => {
         expect(invoke).toHaveBeenCalledWith('lcu_request', {
             method: 'PUT',
             endpoint: '/test',
-            port: '1234',
-            token: 'secret',
+            sessionId: 1234,
             body: { foo: 'bar' }
         });
         expect(response).toEqual({ success: true });

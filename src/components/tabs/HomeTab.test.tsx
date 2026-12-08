@@ -4,7 +4,7 @@ import HomeTab from './HomeTab';
 
 describe('HomeTab', () => {
     const mockProps = {
-        lcu: { port: '1234', token: 'secret' },
+        lcu: { sessionId: 1234 },
         clientVersion: '1.3.7',
         setActiveTab: vi.fn(),
         lcuRequest: vi.fn(),

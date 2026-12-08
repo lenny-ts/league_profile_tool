@@ -10,7 +10,7 @@ vi.mock('@tauri-apps/plugin-opener', () => ({
 
 describe('MusicTab', () => {
     const mockProps = {
-        lcu: { port: '1234', token: 'secret' },
+        lcu: { sessionId: 1234 },
         musicBio: defaultMusicBioSettings(),
         setMusicBio: vi.fn(),
         showToast: vi.fn(),

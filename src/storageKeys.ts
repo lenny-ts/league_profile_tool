@@ -24,6 +24,7 @@ export const SAVED_CHALLENGE_POINTS_KEY  = "profile_saved_challenge_points_v1";
 // Settings
 export const SAVED_ENFORCE_OFFLINE_KEY = "profile_enforce_offline_v1"; // Legacy (will be mapped to auto enforce)
 export const SAVED_AUTO_ENFORCE_KEY = "profile_auto_enforce_v1";
+export const AUTO_ENFORCE_CATEGORIES_KEY = "profile_auto_enforce_categories_v1";
 export const SAVED_USE_IDLE_AS_BIO_KEY = "profile_use_idle_as_bio_v1";
 export const SAVED_WINDOW_SIZE_KEY = "window_size_preset_v1";
 
@@ -45,6 +46,7 @@ export const CLIENT_THEME_KEY = "client_theme_v1";
 
 // Analytics (intentionally NOT in ALL_SAVED_KEYS — survives Clear All)
 export const ANALYTICS_ID_KEY = "lp_analytics_id";
+export const ANALYTICS_CONSENT_KEY = "lp_analytics_enabled";
 
 /** All persistent keys, used for the Clear All Settings feature. */
 export const ALL_SAVED_KEYS: string[] = [
@@ -69,6 +71,7 @@ export const ALL_SAVED_KEYS: string[] = [
     SAVED_CHALLENGE_POINTS_KEY,
     SAVED_ENFORCE_OFFLINE_KEY,
     SAVED_AUTO_ENFORCE_KEY,
+    AUTO_ENFORCE_CATEGORIES_KEY,
     SAVED_USE_IDLE_AS_BIO_KEY,
     SAVED_WINDOW_SIZE_KEY,
     MUSIC_BIO_SETTINGS_KEY,

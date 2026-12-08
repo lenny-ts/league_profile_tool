@@ -8,7 +8,7 @@ import * as window from '@tauri-apps/api/window';
 vi.mock('@tauri-apps/api/core', () => ({
     invoke: vi.fn().mockImplementation((cmd) => {
         if (cmd === 'get_lcu_credentials') {
-            return Promise.resolve({ port: '1234', token: 'secret' });
+            return Promise.resolve({ sessionId: 1234 });
         }
         return Promise.resolve(null);
     }),

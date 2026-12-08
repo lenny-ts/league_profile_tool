@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import SettingsTab from './SettingsTab';
+import { ANALYTICS_CONSENT_KEY, ANALYTICS_ID_KEY, SAVED_ENFORCE_OFFLINE_KEY } from '../../storageKeys';
 
 const mockInvoke = vi.fn();
 const mockOpen = vi.fn();
@@ -141,9 +142,33 @@ describe('SettingsTab', () => {
         expect(screen.getByText('Challenge overrides')).toBeDefined();
         expect(screen.getByText('Background skin & custom')).toBeDefined();
         expect(screen.getByText('Tokens, Title, Banner & Crest')).toBeDefined();
-        expect(screen.getByText('Profile icon')).toBeDefined();
+        expect(screen.getAllByText('Profile icon')).toHaveLength(2);
         expect(screen.getByText('Status & Bio')).toBeDefined();
         expect(screen.getByText('Auto-Enforcer & localStorage')).toBeDefined();
+    });
+
+    it('preserves legacy auto-restore and remembers each category after remount', () => {
+        localStorage.setItem(SAVED_ENFORCE_OFFLINE_KEY, 'true');
+        const { unmount } = render(<SettingsTab {...mockProps} />);
+        expect(screen.getByRole('button', { name: /auto-restore profile/i })).toHaveAttribute('aria-pressed', 'true');
+        const categories = screen.getByRole('group', { name: 'Auto-Enforcer categories' });
+        fireEvent.click(within(categories).getByRole('checkbox', { name: 'Profile icon' }));
+        unmount();
+        render(<SettingsTab {...mockProps} />);
+        expect(screen.getByRole('checkbox', { name: 'Profile icon' })).not.toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'Bio & status' })).toBeChecked();
+    });
+
+    it('persists explicit analytics consent and forgets the ID on opt-out', () => {
+        render(<SettingsTab {...mockProps} />);
+        const control = screen.getByRole('checkbox', { name: /share installation analytics/i });
+        expect(control).not.toBeChecked();
+        fireEvent.click(control);
+        expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe('true');
+        localStorage.setItem(ANALYTICS_ID_KEY, 'test-installation');
+        fireEvent.click(control);
+        expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe('false');
+        expect(localStorage.getItem(ANALYTICS_ID_KEY)).toBeNull();
     });
 
     it('should hide checkbox panel on Cancel', () => {
@@ -292,7 +317,7 @@ describe('SettingsTab', () => {
 
             fireEvent.click(screen.getByText('Import'));
             await waitFor(() => {
-                expect(mockInvoke).toHaveBeenCalledWith('read_text_file', { path: '/fake/path/settings.json' });
+                expect(mockInvoke).toHaveBeenCalledWith('read_json_file', { path: '/fake/path/settings.json' });
             });
 
             expect(localStorage.getItem('profile_saved_icon_v1')).toBe('99');

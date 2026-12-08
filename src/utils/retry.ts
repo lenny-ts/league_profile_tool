@@ -7,8 +7,8 @@ function isRetryableError(error: unknown): boolean {
     if (msg.includes("endpoint not allowed")) return false;
     if (msg.includes("invalid endpoint")) return false;
     if (msg.includes("invalid method")) return false;
-    if (msg.includes("invalid port")) return false;
-    if (msg.includes("missing token")) return false;
+    if (msg.includes("league client session changed")) return false;
+    if (msg.includes("league of legends is not running")) return false;
     return true;
 }
 

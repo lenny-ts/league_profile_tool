@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LobbyTab from './LobbyTab';
 
 describe('LobbyTab', () => {
-    const mockLcu = { port: '1234', token: 'secret' };
+    const mockLcu = { sessionId: 1234 };
     const mockShowToast = vi.fn();
     const mockAddLog = vi.fn();
     const mockLcuRequest = vi.fn();

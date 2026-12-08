@@ -32,6 +32,7 @@ import { useLcu } from "./hooks/useLcu";
 import { useIcons } from "./hooks/useIcons";
 import { useMusicSync } from "./hooks/useMusicSync";
 import { useAnalytics } from "./hooks/useAnalytics";
+import { useAppStore } from "./store";
 import { useProfileEnforcer } from "./hooks/useProfileEnforcer";
 
 
@@ -86,7 +87,8 @@ function App() {
   const { lcu, lcuRequest } = useLcu(addLog);
   const { musicBio, setMusicBio, applyIdleBio } = useMusicSync(lcu, addLog);
   const icons = useIcons(addLog);
-  useAnalytics();
+  const analyticsEnabled = useAppStore(state => state.analyticsEnabled);
+  useAnalytics(analyticsEnabled);
   useProfileEnforcer(lcu, lcuRequest, addLog, musicBio.enabled);
 
 

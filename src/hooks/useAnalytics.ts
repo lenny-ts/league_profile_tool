@@ -1,27 +1,28 @@
 import { useEffect } from "react";
+import { ANALYTICS_ID_KEY } from "../storageKeys";
 
-/**
- * Replace with your server's public IP or domain.
- * Example: "http://1.2.3.4:3000" or "https://analytics.yourdomain.com"
- */
-const ANALYTICS_URL = "https://freakanalytics.duckdns.org"; // nosonar
+export const ANALYTICS_HEARTBEAT_URL = "https://freakanalytics.duckdns.org/heartbeat";
 
-export function useAnalytics() {
+export function useAnalytics(enabled: boolean) {
   useEffect(() => {
-    // Generate or retrieve a persistent unique ID for this installation
-    let userId = localStorage.getItem("lp_analytics_id");
+    if (!enabled) return;
+
+    let userId = localStorage.getItem(ANALYTICS_ID_KEY);
     if (!userId) {
       userId = crypto.randomUUID();
-      localStorage.setItem("lp_analytics_id", userId);
+      localStorage.setItem(ANALYTICS_ID_KEY, userId);
     }
 
+    let pending: AbortController | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const sendHeartbeat = async () => {
-      // Use a 5 second timeout for the request itself
+      if (pending) return;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      pending = controller;
+      timeoutId = setTimeout(() => controller.abort(), 5000);
 
       try {
-        await fetch(`${ANALYTICS_URL}/heartbeat`, {
+        await fetch(ANALYTICS_HEARTBEAT_URL, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -29,10 +30,11 @@ export function useAnalytics() {
           body: JSON.stringify({ userId }),
           signal: controller.signal
         });
-      } catch (err: any) {
-        console.debug("Analytics heartbeat failed:", err?.message || err);
+      } catch (err) {
+        if (!controller.signal.aborted) console.debug("Analytics heartbeat failed:", err);
       } finally {
         clearTimeout(timeoutId);
+        pending = undefined;
       }
     };
 
@@ -45,6 +47,8 @@ export function useAnalytics() {
     return () => {
       clearTimeout(initialDelay);
       clearInterval(interval);
+      clearTimeout(timeoutId);
+      pending?.abort();
     };
-  }, []);
+  }, [enabled]);
 }

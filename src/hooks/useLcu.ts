@@ -20,10 +20,7 @@ export function useLcu(addLog: (msg: string) => void) {
             if (!prevLcuRef.current && info) {
                 addLogRef.current("League client connected.");
             }
-            if (
-                prevLcuRef.current?.port !== info?.port ||
-                prevLcuRef.current?.token !== info?.token
-            ) {
+            if (prevLcuRef.current?.sessionId !== info?.sessionId) {
                 prevLcuRef.current = info;
                 setLcu(info);
             }

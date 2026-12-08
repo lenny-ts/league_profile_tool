@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { invoke } from "@tauri-apps/api/core";
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { LcuInfo } from '../../hooks/useLcu';
-import { Save, FolderOpen, Trash2, CheckCircle2 } from 'lucide-react';
+import { Save, FolderOpen, Trash2, CheckCircle2, Upload, Download } from 'lucide-react';
 import { patchChatLol, LcuRequestFn } from '../../utils/chatMe';
 import { disableCustomBackground } from '../../utils/disableCustomBackground';
+import { ProfilePreset, readPresetBackup } from '../../utils/presetBackup';
 import {
     SAVED_AVAILABILITY_KEY,
     SAVED_BIO_KEY,
@@ -35,27 +37,19 @@ interface PresetsTabProps {
     lcuRequest: LcuRequestFn;
 }
 
-interface ProfilePreset {
-    id: string;
-    name: string;
-    bio: string | null;
-    availability: string | null;
-    iconId: string | null;
-    backgroundId: string | null;
-    tokens: string | null;
-    title?: string | null;
-    bannerAccent?: string | null;
-    crestBorder?: string | null;
-}
-
 /** Legacy key used before disk persistence — kept for migration */
 const PRESETS_LS_KEY = "profile_presets_list_v1";
 const PENDING_PRESETS_LS_KEY = "profile_presets_pending_disk_v1";
+const BACKUP_FILTERS = [{ name: 'JSON', extensions: ['json'] }];
+// Keep file operations ordered even if the user leaves this tab and reopens it.
+let presetFileQueue: Promise<void> = Promise.resolve();
 
 const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequest }) => {
     const [presets, setPresets] = useState<ProfilePreset[]>([]);
     const [newPresetName, setNewPresetName] = useState("");
     const [saving, setSaving] = useState(false);
+    const [backupBusy, setBackupBusy] = useState(false);
+    const [preview, setPreview] = useState<ReturnType<typeof readPresetBackup> | null>(null);
 
     // Always track the latest presets so async handlers (save/delete) don't
     // read stale state if multiple fire in quick succession.
@@ -63,9 +57,8 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
     const loadingStartedRef = useRef(false);
 
     /** Serialize disk writes so save/delete don't interleave and clobber each other */
-    const persistMutexRef = useRef<Promise<void>>(Promise.resolve());
     const persistPresets = useCallback((update: (current: ProfilePreset[]) => ProfilePreset[]) => {
-        const write = persistMutexRef.current.then(async () => {
+        const write = presetFileQueue.then(async () => {
             const updated = update(presetsRef.current);
             const json = JSON.stringify(updated);
             try {
@@ -79,7 +72,7 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             presetsRef.current = updated;
             setPresets(updated);
         });
-        persistMutexRef.current = write.catch(() => {});
+        presetFileQueue = write.catch(() => {});
         return write;
     }, [addLog]);
 
@@ -131,19 +124,20 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             // 2. Migrate from localStorage for existing users
             await loadLocal(PRESETS_LS_KEY);
         };
-        persistMutexRef.current = load().catch(err => {
+        presetFileQueue = presetFileQueue.then(load).catch(err => {
             addLog(`Failed to load presets: ${err}`);
         });
     }, [addLog]);
 
     const handleSaveCurrentAsPreset = async () => {
+        if (saving || backupBusy || preview) return;
         if (!newPresetName.trim()) {
             showToast("Please enter a name for the preset", "error");
             return;
         }
         setSaving(true);
         const newPreset: ProfilePreset = {
-            id: Date.now().toString(),
+            id: crypto.randomUUID(),
             name: newPresetName.trim(),
             bio:          localStorage.getItem(SAVED_BIO_KEY),
             availability: localStorage.getItem(SAVED_AVAILABILITY_KEY),
@@ -165,14 +159,64 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
         }
     };
 
-    const applyPresetBio = async (bio: string | null, lcuPort: string, lcuToken: string): Promise<boolean> => {
+    const exportPresets = async () => {
+        setBackupBusy(true);
+        try {
+            const path = await save({ defaultPath: 'league-profile-presets.json', filters: BACKUP_FILTERS });
+            if (!path) return;
+            await presetFileQueue;
+            const content = JSON.stringify({ version: 1, presets: presetsRef.current }, null, 2);
+            await invoke('save_logs_to_path', { path, content });
+            showToast('Preset backup exported.', 'success');
+        } catch (err) {
+            addLog(`Failed to export presets: ${err}`);
+            showToast('Failed to export presets.', 'error');
+        } finally {
+            setBackupBusy(false);
+        }
+    };
+
+    const previewBackup = async () => {
+        setBackupBusy(true);
+        try {
+            const path = await open({ filters: BACKUP_FILTERS, multiple: false });
+            if (typeof path !== 'string') return;
+            const content = await invoke<string>('read_json_file', { path });
+            setPreview(readPresetBackup(content));
+        } catch (err) {
+            showToast(`Could not read preset backup: ${err}`, 'error');
+        } finally {
+            setBackupBusy(false);
+        }
+    };
+
+    const importPresets = async (mode: 'merge' | 'replace') => {
+        if (!preview || preview.errors.length || backupBusy) return;
+        setBackupBusy(true);
+        try {
+            await persistPresets(current => {
+                if (mode === 'replace') return preview.presets;
+                const ids = new Set(current.map(preset => preset.id));
+                return [...current, ...preview.presets.filter(preset => !ids.has(preset.id))];
+            });
+            setPreview(null);
+            showToast('Preset backup imported.', 'success');
+        } catch (err) {
+            addLog(`Failed to import presets: ${err}`);
+            showToast('Failed to save imported presets.', 'error');
+        } finally {
+            setBackupBusy(false);
+        }
+    };
+
+    const applyPresetBio = async (bio: string | null, sessionId: number): Promise<boolean> => {
         if (bio === null) {
             localStorage.removeItem(SAVED_BIO_KEY);
             return true;
         }
         localStorage.setItem(SAVED_BIO_KEY, bio);
         try {
-            await invoke("update_bio", { port: lcuPort, token: lcuToken, newBio: bio });
+            await invoke("update_bio", { sessionId, newBio: bio });
             return true;
         } catch (err) {
             addLog(`Failed to apply bio from preset: ${err}`);
@@ -303,7 +347,7 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             return;
         }
 
-        const bioOk = await applyPresetBio(preset.bio, lcu.port, lcu.token);
+        const bioOk = await applyPresetBio(preset.bio, lcu.sessionId);
         const availOk = await applyPresetAvailability(preset.availability);
         const iconOk = await applyPresetIcon(preset.iconId);
         const bgOk = await applyPresetBackground(preset.backgroundId);
@@ -353,14 +397,45 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
                     <button type="button"
                         className="primary-btn"
                         onClick={handleSaveCurrentAsPreset}
-                        disabled={saving || !newPresetName.trim()}
+                        disabled={saving || backupBusy || !!preview || !newPresetName.trim()}
                         style={{ display: 'flex', gap: '8px', alignItems: 'center', padding: '12px 20px' }}
                     >
                         <Save size={16} />
                         {saving ? 'SAVING...' : 'SAVE PRESET'}
                     </button>
                 </div>
+                <div className="settings-backup-actions" style={{ marginTop: '12px' }}>
+                    <button type="button" className="ghost-btn" disabled={saving || backupBusy || !!preview} onClick={exportPresets}><Download size={16} /> Export presets</button>
+                    <button type="button" className="ghost-btn" disabled={saving || backupBusy || !!preview} onClick={previewBackup}><Upload size={16} /> Import presets</button>
+                </div>
             </div>
+
+            {preview && (
+                <section className="card" aria-labelledby="preset-import-preview">
+                    <h3 id="preset-import-preview" className="card-title">Preset import preview</h3>
+                    <p>{preview.presets.length} unique presets in this backup. {preview.duplicates > 0 && `Duplicate entries skipped: ${preview.duplicates} (first entry kept).`}</p>
+                    {preview.presets.length > 0 && (
+                        <ul style={{ maxHeight: '12rem', overflowY: 'auto' }}>
+                            {preview.presets.map(preset => <li key={preset.id}>{preset.name}</li>)}
+                        </ul>
+                    )}
+                    {preview.errors.length > 0 ? (
+                        <div role="alert">
+                            <p>Correct these invalid entries before importing. No presets have changed.</p>
+                            <ul style={{ maxHeight: '12rem', overflowY: 'auto' }}>
+                                {preview.errors.map(error => <li key={error}>{error}</li>)}
+                            </ul>
+                        </div>
+                    ) : (
+                        <p>Merge keeps existing presets with the same ID. Replace deletes all {presets.length} existing presets and saves only this backup.</p>
+                    )}
+                    <div className="settings-backup-actions">
+                        <button type="button" className="ghost-btn" disabled={backupBusy} onClick={() => setPreview(null)}>Cancel</button>
+                        <button type="button" className="primary-btn" disabled={backupBusy || preview.errors.length > 0 || !preview.presets.length} onClick={() => importPresets('merge')}>Merge presets</button>
+                        <button type="button" className="ghost-btn" disabled={backupBusy || preview.errors.length > 0} onClick={() => importPresets('replace')}>Replace all presets</button>
+                    </div>
+                </section>
+            )}
 
             {/* Preset list */}
             <div className="card">
@@ -484,6 +559,7 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
                                                 </button>
                                                 <button type="button"
                                                     onClick={() => handleDeletePreset(preset.id)}
+                                                    disabled={backupBusy || !!preview}
                                                     style={{ padding: '6px', background: 'rgba(220, 53, 69, 0.2)', color: '#ff6b6b', border: '1px solid rgba(220, 53, 69, 0.4)', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
                                                     title="Delete preset"
                                                 >

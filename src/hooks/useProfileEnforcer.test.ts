@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useProfileEnforcer } from './useProfileEnforcer';
 import {
+    AUTO_ENFORCE_CATEGORIES_KEY,
     SAVED_AUTO_ENFORCE_KEY,
     SAVED_AVAILABILITY_KEY,
     SAVED_BIO_KEY,
@@ -17,7 +18,7 @@ import {
 } from '../storageKeys';
 
 describe('useProfileEnforcer', () => {
-    const mockLcu = { port: '1234', token: 'secret' };
+    const mockLcu = { sessionId: 1234 };
     const mockLcuRequest = vi.fn();
     const mockAddLog = vi.fn();
 
@@ -37,6 +38,30 @@ describe('useProfileEnforcer', () => {
             vi.advanceTimersByTime(5000);
         });
         expect(mockLcuRequest).not.toHaveBeenCalled();
+    });
+
+    it('enforces only the enabled categories and respects changes on the next cycle', async () => {
+        localStorage.setItem(SAVED_AUTO_ENFORCE_KEY, 'true');
+        localStorage.setItem(SAVED_ICON_KEY, '100');
+        localStorage.setItem(SAVED_BIO_KEY, 'custom bio');
+        localStorage.setItem(SAVED_TOKENS_KEY, '[1]');
+        localStorage.setItem(SAVED_RANK_TIER_KEY, 'GOLD');
+        localStorage.setItem(SAVED_BACKGROUND_KEY, '266000');
+        localStorage.setItem(AUTO_ENFORCE_CATEGORIES_KEY, JSON.stringify({
+            status: false, tokens: false, rank: false, background: false,
+        }));
+        mockLcuRequest.mockResolvedValue({});
+        renderHook(() => useProfileEnforcer(mockLcu, mockLcuRequest, mockAddLog));
+
+        await act(() => vi.advanceTimersByTimeAsync(5000));
+        expect(mockLcuRequest.mock.calls).toEqual([['PUT', '/lol-chat/v1/me', { icon: 100 }]]);
+
+        mockLcuRequest.mockClear();
+        localStorage.setItem(AUTO_ENFORCE_CATEGORIES_KEY, JSON.stringify({
+            icon: false, tokens: false, rank: false, background: false,
+        }));
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
+        expect(mockLcuRequest.mock.calls).toEqual([['PUT', '/lol-chat/v1/me', { statusMessage: 'custom bio' }]]);
     });
 
     it('should not send title -1 in auto-enforce payload', async () => {
