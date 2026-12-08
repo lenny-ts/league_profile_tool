@@ -36,17 +36,19 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
         try {
             const data = await lcuRequest("GET", "/lol-chat/v1/friends") as Array<Record<string, unknown>> | null;
             if (version === fetchVersion.current && Array.isArray(data)) {
-                const refreshed = data.map(f => {
+                const valid = data.filter(f => f && typeof f.id === 'string' && f.id.trim().length > 0);
+                const refreshed = valid.map(f => {
                     const gameName = typeof f.gameName === 'string' ? f.gameName : '';
                     const gameTag = typeof f.gameTag === 'string' ? f.gameTag : '';
                     return {
                         id: f.id as string,
                         summonerId: f.summonerId as number,
-                        name: gameName ? `${gameName}#${gameTag}` : f.name as string,
-                        availability: f.availability as string,
-                        statusMessage: f.statusMessage as string,
+                        name: gameName ? `${gameName}#${gameTag}` :
+                            typeof f.name === 'string' ? f.name : 'Unknown',
+                        availability: typeof f.availability === 'string' ? f.availability : 'offline',
+                        statusMessage: typeof f.statusMessage === 'string' ? f.statusMessage : '',
                         icon: f.icon as number,
-                        groupName: f.groupName as string
+                        groupName: typeof f.groupName === 'string' ? f.groupName : ''
                     };
                 });
                 const currentIds = new Set(refreshed.map(friend => friend.id));
@@ -89,7 +91,8 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
 
     const deleteSelected = async () => {
         if (!lcu || fetching || loading) return;
-        const ids = friends.filter(friend => selected.has(friend.id)).map(friend => friend.id);
+        const currentIds = new Set(friends.map(friend => friend.id));
+        const ids = [...selected].filter(id => currentIds.has(id));
         if (!ids.length || !confirm(`Are you sure you want to remove ${ids.length} friends?`)) return;
         const version = fetchVersion.current;
 
