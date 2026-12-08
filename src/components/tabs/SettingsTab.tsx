@@ -80,6 +80,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     };
 
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [resetting, setResetting] = useState(false);
     const [resetChecks, setResetChecks] = useState<Record<string, boolean>>({
         rank: true,
         overview: true,
@@ -104,7 +105,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
     const resetChatPresence = async (): Promise<string[]> => {
         if (!lcuRequest) return [];
-        const tasks: Array<{ label: string; promise: Promise<unknown> }> = [];
+        const tasks: ResetTask[] = [];
 
         const hasLolFields = resetChecks.rank || resetChecks.challenge || resetChecks.background;
         if (hasLolFields) {
@@ -133,27 +134,16 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             }) });
         }
 
-        return collectFailures(tasks);
+        return collectFailures(tasks, addLog);
     };
 
-    const clearAllSettings = async () => {
-        const savedIconVal = resetChecks.icon ? localStorage.getItem(SAVED_ICON_KEY) : null;
+    const clearLocalSettings = async () => {
         let overviewCards: Record<string, unknown> = {};
         try {
             overviewCards = JSON.parse(localStorage.getItem(SAVED_OVERVIEW_CARDS_KEY) || '{}') as Record<string, unknown>;
         } catch {
             overviewCards = {};
         }
-
-        // Snapshot every key we may clear so values can be restored if the LCU reset fails.
-        const snapshotKeys = Array.from(new Set<string>([
-            ...ALL_SAVED_KEYS,
-            SAVED_RANK_QUEUE_KEY, SAVED_RANK_TIER_KEY, SAVED_RANK_DIV_KEY, SAVED_RANK_LP_KEY,
-            SAVED_LAST_SEASON_RANK_KEY, SAVED_RANK_BORDER_KEY, SAVED_RANK_BANNER_KEY,
-            SAVED_OVERVIEW_CARDS_KEY, PENGU_OVERVIEW_OVERRIDE_KEY, SAVED_CUSTOM_BACKGROUND_KEY,
-        ]));
-        const snapshot = snapshotKeys.map(key => [key, localStorage.getItem(key)] as const);
-        const wasAutoEnforce = autoEnforce;
 
         if (resetChecks.enforcer) {
             ALL_SAVED_KEYS.forEach(key => localStorage.removeItem(key));
@@ -204,22 +194,17 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     overviewEnabled: resetChecks.overview ? false : localStorage.getItem(PENGU_OVERVIEW_OVERRIDE_KEY) !== "false",
                 });
             } catch (err) {
-                // Pengu Loader may not be installed; the LCU reset still proceeds.
+                // Pengu Loader may not be installed.
                 addLog(`Rank override config reset skipped: ${err}`);
             }
         }
+    };
 
-        if (!lcuRequest) {
-            addLog("Saved settings cleared.");
-            showToast?.("Saved settings cleared!", "success");
-            setShowResetConfirm(false);
-            return;
-        }
-
+    const resetLcuSettings = async (): Promise<string[]> => {
+        if (!lcuRequest) return [];
         const tasks: ResetTask[] = [];
 
-        const hasChatFields = resetChecks.rank || resetChecks.challenge || resetChecks.background || resetChecks.status;
-        const chatFailuresPromise = hasChatFields ? resetChatPresence() : Promise.resolve<string[]>([]);
+        const chatFailuresPromise = resetChatPresence();
 
         if (resetChecks.background) {
             tasks.push({ label: "Background skin", promise: lcuRequest("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
@@ -239,6 +224,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         }
 
         if (resetChecks.icon) {
+            const savedIconVal = localStorage.getItem(SAVED_ICON_KEY);
             const iconId = savedIconVal ? Number.parseInt(savedIconVal, 10) : 0;
             if (!Number.isNaN(iconId)) {
                 tasks.push({ label: "Profile icon", promise: lcuRequest("PUT", "/lol-summoner/v1/current-summoner/icon", {
@@ -251,25 +237,31 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             chatFailuresPromise,
             collectFailures(tasks, addLog),
         ]);
-        const failed = Array.from(new Set([...chatFailures, ...otherFailures]));
+        return [...chatFailures, ...otherFailures];
+    };
 
-        if (failed.length === 0) {
+    const clearAllSettings = async () => {
+        if (resetting) return;
+        setResetting(true);
+        try {
+            const failed = await resetLcuSettings();
+            if (failed.length > 0) {
+                const summary = failed.join(", ");
+                addLog(`Saved settings reset incomplete (${summary}). Local values kept so you can retry.`);
+                showToast?.(`Reset incomplete: ${summary}. Local values kept, try again.`, "error");
+                return;
+            }
+
+            await clearLocalSettings();
             addLog("Saved settings cleared.");
             showToast?.("Saved settings cleared!", "success");
             setShowResetConfirm(false);
-            return;
+        } catch (err) {
+            addLog(`Saved settings reset failed: ${err}`);
+            showToast?.("Failed to clear saved settings.", "error");
+        } finally {
+            setResetting(false);
         }
-
-        // Partial/failed LCU reset: restore the local values so the user can retry.
-        snapshot.forEach(([key, value]) => {
-            if (value === null) localStorage.removeItem(key);
-            else localStorage.setItem(key, value);
-        });
-        if (resetChecks.enforcer) setAutoEnforce(wasAutoEnforce);
-
-        const summary = failed.join(", ");
-        addLog(`Saved settings reset incomplete (${summary}). Local values were restored so you can retry.`);
-        showToast?.(`Reset incomplete: ${summary}. Local values kept, try again.`, "error");
     };
 
     const exportSettings = async () => {
@@ -403,14 +395,14 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 16px' }}>
                             {Object.entries(resetLabels).map(([key, label]) => (
                                 <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 0', cursor: 'pointer', fontSize: '0.82rem', color: 'var(--text-primary)' }}>
-                                    <input type="checkbox" checked={resetChecks[key]} onChange={() => setResetChecks(prev => ({ ...prev, [key]: !prev[key] }))} style={{ accentColor: '#ef4444' }} />
+                                    <input type="checkbox" checked={resetChecks[key]} disabled={resetting} onChange={() => setResetChecks(prev => ({ ...prev, [key]: !prev[key] }))} style={{ accentColor: '#ef4444' }} />
                                     {label}
                                 </label>
                             ))}
                         </div>
                         <div className="settings-confirm-actions" style={{ marginTop: '14px' }}>
-                            <button type="button" className="ghost-btn" style={{ color: '#f87171', borderColor: 'rgba(239, 68, 68, 0.25)', display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }} onClick={clearAllSettings}><Check size={14} />Clear Selected</button>
-                            <button type="button" className="ghost-btn" onClick={() => setShowResetConfirm(false)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }}><X size={14} />Cancel</button>
+                            <button type="button" className="ghost-btn" style={{ color: '#f87171', borderColor: 'rgba(239, 68, 68, 0.25)', display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }} disabled={resetting} onClick={clearAllSettings}><Check size={14} />Clear Selected</button>
+                            <button type="button" className="ghost-btn" disabled={resetting} onClick={() => setShowResetConfirm(false)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 14px' }}><X size={14} />Cancel</button>
                         </div>
                     </div>
                 ) : (

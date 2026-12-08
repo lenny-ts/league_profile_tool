@@ -159,9 +159,9 @@ describe('SettingsTab', () => {
         render(<SettingsTab {...mockProps} lcuRequest={lcuReq} showToast={vi.fn()} />);
         fireEvent.click(screen.getByText('Clear Saved Data'));
         fireEvent.click(screen.getByText('Clear Selected'));
-        expect(localStorage.getItem('profile_auto_enforce_v1')).toBeNull();
         await waitFor(() => {
             expect(lcuReq).toHaveBeenCalledWith('GET', '/lol-chat/v1/me');
+            expect(localStorage.getItem('profile_auto_enforce_v1')).toBeNull();
         });
     });
 
@@ -240,6 +240,8 @@ describe('SettingsTab', () => {
         expect(showToast).not.toHaveBeenCalledWith('Saved settings cleared!', 'success');
         expect(addLog).not.toHaveBeenCalledWith('Saved settings cleared.');
         expect(localStorage.getItem('profile_saved_icon_v1')).toBe('42');
+        expect(mockInvoke).not.toHaveBeenCalledWith('clear_custom_background');
+        expect(mockInvoke).not.toHaveBeenCalledWith('save_rank_config', expect.anything());
         // Panel stays open so the user can retry.
         expect(screen.getByText('What to clear?')).toBeDefined();
     });
