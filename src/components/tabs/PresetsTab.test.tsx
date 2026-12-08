@@ -141,6 +141,23 @@ describe('PresetsTab', () => {
         }
     });
 
+    it('prefers a saved fallback over the older disk data on remount', async () => {
+        const props = { lcu: mockLcu, showToast: mockShowToast, addLog: mockAddLog, lcuRequest: mockLcuRequest };
+        const { unmount } = render(<PresetsTab {...props} />);
+        await screen.findByText('Classic Solo Queue');
+        vi.mocked(invoke).mockRejectedValueOnce(new Error('Disk write failed'));
+        fireEvent.change(screen.getByPlaceholderText(/edgy setup/i), { target: { value: 'Newer preset' } });
+        fireEvent.click(screen.getByText('SAVE PRESET'));
+        await screen.findByText('Newer preset');
+        unmount();
+
+        vi.mocked(invoke).mockClear();
+        render(<PresetsTab {...props} />);
+        expect(await screen.findByText('Newer preset')).toBeInTheDocument();
+        expect(invoke).not.toHaveBeenCalledWith('load_presets');
+        expect(invoke).toHaveBeenCalledWith('save_presets', { data: expect.stringContaining('Newer preset') });
+    });
+
     it('should apply a chosen preset successfully to the League client via LCU endpoint triggers', async () => {
         render(
             <PresetsTab 
