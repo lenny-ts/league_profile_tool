@@ -422,12 +422,19 @@ fn clear_custom_background(
         {
             continue;
         }
+        let config_path = target_dir.join("custom-background.json");
+        if allow_missing && !config_path
+            .try_exists()
+            .map_err(|e| format!("Failed to check background config: {}", e))?
+        {
+            continue;
+        }
+        fs::write(config_path, "{\n  \"enabled\": false\n}")
+            .map_err(|e| format!("Failed to clear background config: {}", e))?;
         for extension in ["png", "jpg", "jpeg", "webp", "gif"] {
             let asset = target_dir.join("assets").join(format!("custom-background.{}", extension));
             if asset.exists() { let _ = fs::remove_file(asset); }
         }
-        fs::write(target_dir.join("custom-background.json"), "{\n  \"enabled\": false\n}")
-            .map_err(|e| format!("Failed to clear background config: {}", e))?;
         cleared = true;
     }
     if !cleared && !allow_missing {
