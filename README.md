@@ -6,7 +6,6 @@ League Profile Tool is a desktop app for customizing your League of Legends prof
 [![Downloads](https://img.shields.io/endpoint?url=https://downloadsbadge.duckdns.org/downloads&style=flat-square)](https://github.com/lenny-ts/league_profile_tool/releases)
 [![Watch feature demos](https://img.shields.io/badge/Watch-Feature%20demos-0E7490?style=flat-square)](https://lenny-ts.github.io/league_profile_tool/#showcase)
 [![Get help on Discord](https://img.shields.io/badge/Help-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/CcaARTSdz5)
-
 [![CI status](https://img.shields.io/github/actions/workflow/status/lenny-ts/league_profile_tool/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white)](https://github.com/lenny-ts/league_profile_tool/actions/workflows/ci.yml)
 [![VirusTotal workflow status](https://img.shields.io/github/actions/workflow/status/lenny-ts/league_profile_tool/virustotal-report.yml?style=flat-square&label=VirusTotal&logo=virustotal&logoColor=white)](res/docs/SECURITY_REPORT.md)
 [![MIT license](https://img.shields.io/github/license/lenny-ts/league_profile_tool?style=flat-square&color=9E6A03)](LICENSE)
