@@ -1,192 +1,56 @@
-# 🏆 League Profile Tool
+# League Profile Tool
 
-A desktop tool built with **Tauri v2** and **React** for League of Legends profile customization through the LCU (League Client Update) API.
+League Profile Tool is a desktop app for customizing your League of Legends profile. It connects to the running client to change your icon, background, challenge tokens, and chat bio.
 
-<p align="center">
+## Install
 
-<a href="https://github.com/lenny-ts/league_profile_tool/releases">
-  <img src="https://img.shields.io/github/release/lenny-ts/league_profile_tool.svg?style=flat-square" alt="Latest Release"/>
-</a>
+1. Download the installer from the [latest release](https://github.com/lenny-ts/league_profile_tool/releases/latest): use the `.exe` or `.msi` on Windows x64, or the `.dmg` on Apple silicon Macs.
+2. Open the League client, sign in, then open League Profile Tool. Your Riot ID should appear on the home screen.
+3. Open **Icons** in the sidebar, find an icon by name or ID, and click **Apply Icon**. Icons you don't own can appear in chat and above the friends list; the official profile still shows an icon you own.
 
-<a href="https://github.com/lenny-ts/league_profile_tool/actions">
-  <img src="https://img.shields.io/github/actions/workflow/status/lenny-ts/league_profile_tool/release.yml?style=flat-square&logo=githubactions&logoColor=white&color=238636&cacheSeconds=0" alt="CI Workflow"/>
-</a>
+![League Profile Tool screenshot](res/img/demo.png)
 
-<a href="https://github.com/lenny-ts/league_profile_tool/actions/workflows/virustotal-report.yml">
-  <img src="https://img.shields.io/github/actions/workflow/status/lenny-ts/league_profile_tool/virustotal-report.yml?style=flat-square&logo=virustotal&logoColor=white&label=VirusTotal&color=0b65d8&cacheSeconds=0" alt="VirusTotal"/>
-</a>
+If your Riot ID doesn't appear, check that you're signed into League and reopen the tool. **System Logs** shows connection errors if it still can't connect.
 
-<a href="https://github.com/lenny-ts/league_profile_tool/releases">
-  <img src="https://img.shields.io/endpoint?url=https://downloadsbadge.duckdns.org/downloads&style=flat-square" alt="Downloads"/>
-</a>
+## Using the app
 
-<a href="LICENSE">
-  <img src="https://img.shields.io/github/license/lenny-ts/league_profile_tool?style=flat-square&color=9e6a03&cacheSeconds=0" alt="License"/>
-</a>
+- Use **Background** to pick a champion skin, **Tokens** to set your challenge medals and title, and **Profile Bio** to edit your chat message and presence.
+- To reuse a setup, apply your changes, open **Presets**, give it a name, and click **Save Preset**. To restore your last applied settings when League reconnects, turn on **Auto-Restore Profile** in **Settings**.
+- To show the track you're listening to, open **Music Sync**, enter your Last.fm username and API key, and enable sync. You can set a separate bio for when nothing is playing.
+- In **Friends**, select the accounts you want to remove. In **Lobby Manager**, select friends to invite to your lobby.
 
-</p>
+See the [short demos](https://lenny-ts.github.io/league_profile_tool/#showcase) or the [full walkthrough](https://www.youtube.com/watch?v=zd6FKj8uvA4).
 
----
+### Client themes and rank overrides
 
-![League Profile Tool Demo](res/img/demo.png)
+**Rank Overrides** changes the rank shown in chat and social cards. It doesn't change your actual rank. To show the override in the League profile card too, turn on **Profile Overview** in **Rank Overrides**, apply your changes, and restart the League client.
 
-## 🎬 Interactive Demos
+The Profile Overview override, **Overview Cards**, and **Client Themes** use [Pengu Loader](https://github.com/PenguLoader/PenguLoader). On Windows, League Profile Tool sets up the official runtime and its plugins automatically. Windows may ask for administrator approval when Pengu starts. If setup fails, open **Settings → Pengu Loader Integration** and choose **Install Pengu & Plugins**.
 
-Watch the real recordings on the project site: **[league-profile-tool site](https://lenny-ts.github.io/league_profile_tool/#showcase)**.
+The managed copy lives under `%LOCALAPPDATA%\League Profile Tool\Pengu Loader`. Pengu Loader is distributed under its own MIT license.
 
-Each feature has a short demo that you can start directly from the page:
+## Develop
 
-| Demo | Direct link |
-|---|---|
-| Client Themes | [`docs/media/theme.mp4`](docs/media/theme.mp4) |
-| Profile Background | [`docs/media/background.mp4`](docs/media/background.mp4) |
-| Overview Cards | [`docs/media/overview.mp4`](docs/media/overview.mp4) |
-| Rank Override | [`docs/media/rank.mp4`](docs/media/rank.mp4) |
-| Challenge Level | [`docs/media/challenges.mp4`](docs/media/challenges.mp4) |
-| Icon Swapper | [`docs/media/icon.mp4`](docs/media/icon.mp4) |
-| Profile Tokens | [`docs/media/tokens.mp4`](docs/media/tokens.mp4) |
-| Profile Bio | [`docs/media/bio.mp4`](docs/media/bio.mp4) |
-| Music Auto Bio | [`docs/media/music.mp4`](docs/media/music.mp4) |
-| Friend Manager | [`docs/media/friends.mp4`](docs/media/friends.mp4) |
-| Lobby Manager | [`docs/media/lobby.mp4`](docs/media/lobby.mp4) |
+You'll need a supported Node.js LTS release (at least 22.22.2), stable Rust, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. Keep the League client open to test profile changes.
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=zd6FKj8uvA4">
-    <strong>🎥 Or watch the full video demo on YouTube</strong>
-    <br>
-    <img src="https://img.youtube.com/vi/zd6FKj8uvA4/maxresdefault.jpg" alt="Watch the video" width="100%">
-  </a>
-</p>
-
-> **Tip:** Fast links: [Download](https://github.com/lenny-ts/league_profile_tool/releases) • [Security Report](res/docs/SECURITY_REPORT.md) • [Changelog](res/docs/CHANGELOG.md)
-
-| 🚀 Start Here | 🔗 Link |
-|---|---|
-| Latest Release | [GitHub Releases](https://github.com/lenny-ts/league_profile_tool/releases) |
-| Interactive Demos | [Site showcase](https://lenny-ts.github.io/league_profile_tool/#showcase) |
-| CI Workflows | [GitHub Actions](https://github.com/lenny-ts/league_profile_tool/actions) |
-| Security Report | [`res/docs/SECURITY_REPORT.md`](res/docs/SECURITY_REPORT.md) |
-
-## ✨ Main Features
-
-- **🗂️ Categorized Navigation**: Premium vertical sidebar with grouped categories (Customization, Enhancements, System).
-- **🧹 Smart Friend Manager**: Review exact Riot IDs before confirming bulk removal, then see the result for each friend.
-- **💾 Profile Presets**: Save, export, and preview JSON backups. Merge keeps existing presets on ID conflicts; replace loads only the selected backup.
-- **⚙️ Auto-Enforcer**: Set a global auto-restore switch and choose individual categories in Settings. Existing enabled installations keep restoring all categories until you change them.
-- **🏠 Live Profile Dashboard**: Redesigned home page with a live header displaying your current summoner icon, level, and Riot ID.
-- **🖼️ Profile Background**: Dedicated tab to set any champion skin as your profile background with lazy loading.
-- **🆕 Profile Tokens**: Customize your 3 challenge medals with a visual image picker powered by HD Community Dragon assets.
-- **🎵 Music Integration**: Synchronize your profile bio with your **Last.fm** scrobbles automatically. Supports 255-char bios with ASCII art; idle text can be used standalone as your profile bio via a toggle switch.
-- **🏆 Rank Override**: Customize the visible queue, tier, and division used by chat and social cards.
-- **🔷 Challenge Level**: Set the challenge crystal level and challenge points from a dedicated editor.
-- **🐧 PenguLoader Overview Override**: Optionally mirror the selected rank in the League Profile Overview card, tooltip text, and regalia emblem through the bundled PenguLoader plugin.
-- **🖼️ Icon Swapper**: Browse and apply **6,000+ profile icons** with descriptive names (e.g., "Blue Minion Bruiser").
-- **📝 Presence Control**: Edit **bio/chat status** and set LCU presence (**Online, Away, Mobile, Offline**). Auto-expanding textareas with monospace font for ASCII art, live char counter (N/255), and a toggle to use the Music Sync idle text as your bio for more room.
-- **⚡ Performance Optimized**: Version-aware local cache for metadata and JPG previews for instant loading.
-- **🔄 Auto-Updater**: Built-in update detection with secure ED25519 signatures.
-- **↔️ Collapsible Sidebar**: Support for icon-only mode with smooth transitions.
-
-## ⚡ Quick Start (Users)
-
-1. Download the latest build from [Releases](https://github.com/lenny-ts/league_profile_tool/releases).
-2. Start League of Legends client.
-3. Open **League Profile Tool**.
-4. Join our [Discord Server](https://discord.gg/G3M4X3B) (Optional) for support and updates.
-5. Apply your desired customizations directly through the Hextech-inspired UI.
-
-### Profile Overview override
-
-Chat and social rank overrides work directly through the LCU. Overriding the rank shown in the League **Profile Overview** additionally requires [PenguLoader](https://github.com/PenguLoader/PenguLoader):
-
-1. Open **Settings > Pengu Loader** in League Profile Tool.
-2. Select **Install Pengu & Plugins**. The app downloads and manages the official PenguLoader runtime automatically.
-3. Enable **PenguLoader Overview Override** in the Rank Override section, apply the changes, and fully restart League.
-
-The Overview toggle is independent: disabling it does not affect chat or social hover cards.
-
-### Pengu Loader attribution
-
-League Profile Tool downloads and manages the official [Pengu Loader](https://github.com/PenguLoader/PenguLoader)
-runtime under the user's local app data directory. Pengu Loader is MIT licensed; its own license and notices remain
-with the managed runtime. The tool does not bundle or redistribute any injection DLL.
-
-## 🛠️ Development
-
-### Prerequisites
-
-- **Node.js**: `v22.22.2` or newer on a supported LTS release
-- **Rust**: latest stable via [rustup](https://rustup.rs/)
-- **League of Legends** client installed
-
-### Run locally
-
-```bash
+```sh
 git clone https://github.com/lenny-ts/league_profile_tool.git
 cd league_profile_tool
 npm ci
 npm run tauri dev
 ```
 
-### Production build
-
-```bash
-npm run tauri build
+```sh
+npm test             # Frontend and plugin tests
+npm run build        # Type-check and build the frontend
+npm run tauri build  # Build the desktop app and installer
 ```
 
-## 🔒 Security and Trust
+## Project links
 
-Installation analytics are off by default. If you enable **Share installation analytics** in Settings, the app sends a POST containing `{"userId":"<random installation UUID>"}` to `https://freakanalytics.duckdns.org/heartbeat` after startup and every two minutes. The payload does not include Riot profile data. Turning the setting off stops future heartbeats and removes the local identifier.
+- [Changelog](res/docs/CHANGELOG.md) · [Release scan reports](res/docs/SECURITY_REPORT.md) · [Security policy](res/docs/SECURITY.md)
+- [Contributing](res/docs/CONTRIBUTING.md) · [Code of conduct](res/docs/CODE_OF_CONDUCT.md) · [Discord](https://discord.gg/CcaARTSdz5) · [Ko-fi](https://ko-fi.com/profumato)
 
-This project uses automated checks and public reporting:
+[![Project contributors](https://contrib.rocks/image?repo=lenny-ts/league_profile_tool)](https://github.com/lenny-ts/league_profile_tool/graphs/contributors)
 
-- **CodeQL** for static security analysis
-- **Dependabot** for dependency updates
-- **VirusTotal release report** generated in CI and published at [`res/docs/SECURITY_REPORT.md`](res/docs/SECURITY_REPORT.md)
-
-All checks run in GitHub Actions and are publicly visible from the repository Actions tab.
-
-<details>
-<summary><strong>🧪 How release verification works (CLICK HERE)</strong></summary>
-
-1. CI builds release artifacts.
-2. Release assets are scanned via VirusTotal.
-3. Results are published to `res/docs/SECURITY_REPORT.md`.
-4. Users can cross-check release notes, hashes/signatures, and scan report.
-
-</details>
-
-## 🧰 Built With
-
-- [Tauri v2](https://v2.tauri.app/)
-- [React](https://react.dev/)
-- [Lucide React](https://lucide.dev/)
-- [Vite](https://vitejs.dev/)
-
-## 📚 Project Docs
-
-- [Changelog](res/docs/CHANGELOG.md)
-- [Contributing](res/docs/CONTRIBUTING.md)
-- [Code of Conduct](res/docs/CODE_OF_CONDUCT.md)
-- [Security Policy](res/docs/SECURITY.md)
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
-
-## ☕ Support
-
-If the project is useful to you, you can support it here:
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/profumato)
-
-## 👥 Contributors
-
-<p align="center">
-  <a href="https://github.com/lenny-ts/league_profile_tool/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=lenny-ts/league_profile_tool" alt="Contributors" />
-  </a>
-</p>
-
----
-
-*Disclaimer: This tool is not affiliated with, endorsed by, or integrated with Riot Games in any official capacity.*
+[MIT license](LICENSE). League Profile Tool is an independent project and is not affiliated with Riot Games.
