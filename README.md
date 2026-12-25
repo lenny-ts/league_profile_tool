@@ -2,15 +2,20 @@
 
 League Profile Tool is a desktop app for customizing your League of Legends profile. It connects to the running client to change your icon, background, challenge tokens, and chat bio.
 
-## Install
-
-1. Download the installer from the [latest release](https://github.com/lenny-ts/league_profile_tool/releases/latest): use the `.exe` or `.msi` on Windows x64, or the `.dmg` on Apple silicon Macs.
-2. Open the League client, sign in, then open League Profile Tool. Your Riot ID should appear on the home screen.
-3. Open **Icons** in the sidebar, find an icon by name or ID, and click **Apply Icon**. Icons you don't own can appear in chat and above the friends list; the official profile still shows an icon you own.
+[![Download the latest release](https://img.shields.io/badge/Download-Latest%20release-C89B3C?style=flat-square)](https://github.com/lenny-ts/league_profile_tool/releases/latest)
+[![Watch feature demos](https://img.shields.io/badge/Watch-Feature%20demos-0E7490?style=flat-square)](https://lenny-ts.github.io/league_profile_tool/#showcase)
+[![Get help on Discord](https://img.shields.io/badge/Help-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/CcaARTSdz5)
 
 ![League Profile Tool screenshot](res/img/demo.png)
 
-If your Riot ID doesn't appear, check that you're signed into League and reopen the tool. **System Logs** shows connection errors if it still can't connect.
+## Install
+
+1. Download the installer from the [latest release](https://github.com/lenny-ts/league_profile_tool/releases/latest): use `.exe` or `.msi` on **Windows x64**, or `.dmg` on **Apple silicon Macs**.
+2. Open the League client, sign in, then open League Profile Tool. Your Riot ID should appear on the home screen.
+3. Open **Icons** in the sidebar, find an icon by name or ID, and click **Apply Icon**. Icons you don't own can appear in chat and above the friends list; the official profile still shows an icon you own.
+
+> [!TIP]
+> If your Riot ID doesn't appear, check that you're signed into League and reopen the tool. **System Logs** shows connection errors if it still can't connect.
 
 ## Using the app
 
@@ -19,7 +24,7 @@ If your Riot ID doesn't appear, check that you're signed into League and reopen 
 - To show the track you're listening to, open **Music Sync**, enter your Last.fm username and API key, and enable sync. You can set a separate bio for when nothing is playing.
 - In **Friends**, select the accounts you want to remove. In **Lobby Manager**, select friends to invite to your lobby.
 
-See the [short demos](https://lenny-ts.github.io/league_profile_tool/#showcase) or the [full walkthrough](https://www.youtube.com/watch?v=zd6FKj8uvA4).
+For a longer demo, see the [full walkthrough on YouTube](https://www.youtube.com/watch?v=zd6FKj8uvA4).
 
 ### Client themes and rank overrides
 
@@ -28,6 +33,8 @@ See the [short demos](https://lenny-ts.github.io/league_profile_tool/#showcase) 
 The Profile Overview override, **Overview Cards**, and **Client Themes** use [Pengu Loader](https://github.com/PenguLoader/PenguLoader). On Windows, League Profile Tool sets up the official runtime and its plugins automatically. Windows may ask for administrator approval when Pengu starts. If setup fails, open **Settings → Pengu Loader Integration** and choose **Install Pengu & Plugins**.
 
 The managed copy lives under `%LOCALAPPDATA%\League Profile Tool\Pengu Loader`. Pengu Loader is distributed under its own MIT license.
+
+![A custom League client theme](res/img/demo-theme.png)
 
 ## Develop
 
@@ -49,7 +56,7 @@ npm run tauri build  # Build the desktop app and installer
 ## Project links
 
 - [Changelog](res/docs/CHANGELOG.md) · [Release scan reports](res/docs/SECURITY_REPORT.md) · [Security policy](res/docs/SECURITY.md)
-- [Contributing](res/docs/CONTRIBUTING.md) · [Code of conduct](res/docs/CODE_OF_CONDUCT.md) · [Discord](https://discord.gg/CcaARTSdz5) · [Ko-fi](https://ko-fi.com/profumato)
+- [Contributing](res/docs/CONTRIBUTING.md) · [Code of conduct](res/docs/CODE_OF_CONDUCT.md) · [Ko-fi](https://ko-fi.com/profumato)
 
 [![Project contributors](https://contrib.rocks/image?repo=lenny-ts/league_profile_tool)](https://github.com/lenny-ts/league_profile_tool/graphs/contributors)
 
