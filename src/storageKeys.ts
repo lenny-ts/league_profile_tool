@@ -46,7 +46,6 @@ export const CLIENT_THEME_KEY = "client_theme_v1";
 
 // Analytics (intentionally NOT in ALL_SAVED_KEYS — survives Clear All)
 export const ANALYTICS_ID_KEY = "lp_analytics_id";
-export const ANALYTICS_CONSENT_KEY = "lp_analytics_enabled";
 
 /** All persistent keys, used for the Clear All Settings feature. */
 export const ALL_SAVED_KEYS: string[] = [

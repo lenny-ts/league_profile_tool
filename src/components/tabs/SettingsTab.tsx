@@ -7,7 +7,6 @@ import { AUTO_ENFORCE_CATEGORIES_KEY, SAVED_AUTO_ENFORCE_KEY, SAVED_ENFORCE_OFFL
 import { patchChatLol } from '../../utils/chatMe';
 import { applyWindowSizePreset, getSavedWindowSizePreset, WINDOW_SIZE_PRESETS, WindowSizePreset } from '../../utils/windowSize';
 import { AUTO_ENFORCE_CATEGORIES, AutoEnforceCategory, isAutoEnforceEnabled, readAutoEnforceCategories } from '../../utils/autoEnforceSettings';
-import { useAppStore } from '../../store';
 
 const MAX_STORAGE_VALUE_LENGTH = 10000;
 
@@ -54,8 +53,6 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 }) => {
     const [autoEnforce, setAutoEnforce] = useState(isAutoEnforceEnabled);
     const [enforceCategories, setEnforceCategories] = useState(readAutoEnforceCategories);
-    const analyticsEnabled = useAppStore(state => state.analyticsEnabled);
-    const setAnalyticsEnabled = useAppStore(state => state.setAnalyticsEnabled);
     const [pluginInstalled, setPluginInstalled] = useState(() => localStorage.getItem(PENGU_PLUGIN_INSTALLED_KEY) === 'true');
     const [windowSizePreset, setWindowSizePreset] = useState<WindowSizePreset>(getSavedWindowSizePreset);
 
@@ -410,19 +407,6 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         </label>
                     ))}
                 </fieldset>
-
-                <label className="settings-row ui-settings-row">
-                    <span className="settings-info">
-                        <span className="settings-label">Share installation analytics</span>
-                        <span className="settings-desc">
-                            Optional. Sends a random installation ID to freakanalytics.duckdns.org at startup and every two minutes. No Riot profile data is included.
-                        </span>
-                    </span>
-                    <span className="switch">
-                        <input type="checkbox" checked={analyticsEnabled} onChange={event => setAnalyticsEnabled(event.target.checked)} />
-                        <span className="slider"></span>
-                    </span>
-                </label>
 
                 {showResetConfirm ? (
                     <div style={{ marginTop: '10px', padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.18)', borderRadius: '10px' }}>

@@ -3,41 +3,50 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnalytics } from "./useAnalytics";
 import { ANALYTICS_ID_KEY } from "../storageKeys";
 
+const HEARTBEAT_URL = "https://analytics.example.test/heartbeat";
+
 describe("useAnalytics", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubEnv("VITE_ANALYTICS_HEARTBEAT_URL", HEARTBEAT_URL);
     localStorage.clear();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 
-  it("does not schedule heartbeats or create an ID without consent", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    renderHook(() => useAnalytics(false));
-    await vi.advanceTimersByTimeAsync(240_000);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(localStorage.getItem(ANALYTICS_ID_KEY)).toBeNull();
-  });
+  it.each([undefined, "http://analytics.example.test/heartbeat", "invalid"])(
+    "does not send heartbeats or create an ID with endpoint %s",
+    async (url) => {
+      vi.stubEnv("VITE_ANALYTICS_HEARTBEAT_URL", url);
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      renderHook(useAnalytics);
+      await vi.advanceTimersByTimeAsync(240_000);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(localStorage.getItem(ANALYTICS_ID_KEY)).toBeNull();
+    }
+  );
 
-  it("stops scheduling and aborts a pending request on opt-out", async () => {
+  it("starts automatically and aborts a pending request on unmount", async () => {
     const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new Error("Aborted")));
       })
     );
     vi.stubGlobal("fetch", fetchMock);
-    const { rerender } = renderHook(({ enabled }) => useAnalytics(enabled), { initialProps: { enabled: true } });
+    const { unmount } = renderHook(useAnalytics);
     await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(HEARTBEAT_URL);
     const request = fetchMock.mock.calls[0]?.[1];
     expect(JSON.parse(String(request?.body))).toEqual({ userId: localStorage.getItem(ANALYTICS_ID_KEY) });
 
-    rerender({ enabled: false });
+    unmount();
     expect(request?.signal?.aborted).toBe(true);
     await vi.advanceTimersByTimeAsync(240_000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -52,7 +61,7 @@ describe("useAnalytics", () => {
     vi.stubGlobal("fetch", fetchMock);
     const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
 
-    const { unmount } = renderHook(() => useAnalytics(true));
+    const { unmount } = renderHook(useAnalytics);
 
     await vi.advanceTimersByTimeAsync(2000);
 
@@ -75,7 +84,7 @@ describe("useAnalytics", () => {
     vi.stubGlobal("fetch", fetchMock);
     const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
 
-    const { unmount } = renderHook(() => useAnalytics(true));
+    const { unmount } = renderHook(useAnalytics);
 
     await vi.advanceTimersByTimeAsync(2000);
 
@@ -98,7 +107,7 @@ describe("useAnalytics", () => {
       });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { unmount } = renderHook(() => useAnalytics(true));
+    const { unmount } = renderHook(useAnalytics);
 
     await vi.advanceTimersByTimeAsync(2000);
     expect(fetchMock).toHaveBeenCalledTimes(1);

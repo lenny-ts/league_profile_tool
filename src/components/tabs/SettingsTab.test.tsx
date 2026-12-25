@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import SettingsTab from './SettingsTab';
-import { ANALYTICS_CONSENT_KEY, ANALYTICS_ID_KEY, SAVED_ENFORCE_OFFLINE_KEY } from '../../storageKeys';
+import { SAVED_ENFORCE_OFFLINE_KEY } from '../../storageKeys';
 
 const mockInvoke = vi.fn();
 const mockOpen = vi.fn();
@@ -159,16 +159,9 @@ describe('SettingsTab', () => {
         expect(screen.getByRole('checkbox', { name: 'Bio & status' })).toBeChecked();
     });
 
-    it('persists explicit analytics consent and forgets the ID on opt-out', () => {
+    it('does not expose an analytics toggle', () => {
         render(<SettingsTab {...mockProps} />);
-        const control = screen.getByRole('checkbox', { name: /share installation analytics/i });
-        expect(control).not.toBeChecked();
-        fireEvent.click(control);
-        expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe('true');
-        localStorage.setItem(ANALYTICS_ID_KEY, 'test-installation');
-        fireEvent.click(control);
-        expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe('false');
-        expect(localStorage.getItem(ANALYTICS_ID_KEY)).toBeNull();
+        expect(screen.queryByRole('checkbox', { name: /share installation analytics/i })).not.toBeInTheDocument();
     });
 
     it('should hide checkbox panel on Cancel', () => {

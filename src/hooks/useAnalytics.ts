@@ -1,11 +1,22 @@
 import { useEffect } from "react";
 import { ANALYTICS_ID_KEY } from "../storageKeys";
 
-export const ANALYTICS_HEARTBEAT_URL = "https://freakanalytics.duckdns.org/heartbeat";
+function getAnalyticsHeartbeatUrl(): URL | undefined {
+  const configuredUrl = import.meta.env.VITE_ANALYTICS_HEARTBEAT_URL;
+  if (!configuredUrl) return;
 
-export function useAnalytics(enabled: boolean) {
+  try {
+    const url = new URL(configuredUrl);
+    if (url.protocol === "https:") return url;
+  } catch {
+    // An invalid build setting leaves analytics unavailable.
+  }
+}
+
+export function useAnalytics() {
   useEffect(() => {
-    if (!enabled) return;
+    const heartbeatUrl = getAnalyticsHeartbeatUrl();
+    if (!heartbeatUrl) return;
 
     let userId = localStorage.getItem(ANALYTICS_ID_KEY);
     if (!userId) {
@@ -22,7 +33,7 @@ export function useAnalytics(enabled: boolean) {
       timeoutId = setTimeout(() => controller.abort(), 5000);
 
       try {
-        await fetch(ANALYTICS_HEARTBEAT_URL, {
+        await fetch(heartbeatUrl.href, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -50,5 +61,5 @@ export function useAnalytics(enabled: boolean) {
       clearTimeout(timeoutId);
       pending?.abort();
     };
-  }, [enabled]);
+  }, []);
 }

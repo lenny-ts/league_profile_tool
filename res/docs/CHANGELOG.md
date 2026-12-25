@@ -11,7 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Preset backups**: Export presets to JSON and preview a validated backup before merging or replacing saved presets ([#1022](https://github.com/lenny-ts/league_profile_tool/issues/1022)).
 - **Auto-Enforcer categories**: Configure bio/status, icon, tokens/title, rank/challenge stats, and background independently. The global toggle and existing settings continue to work ([#1023](https://github.com/lenny-ts/league_profile_tool/issues/1023)).
 - **Friend removal review**: Review the selected Riot IDs before confirming, and see which removals succeeded or failed afterward ([#1024](https://github.com/lenny-ts/league_profile_tool/issues/1024)).
-- **Analytics consent**: Installation analytics are off until enabled in Settings, where the recipient and payload are disclosed ([#1021](https://github.com/lenny-ts/league_profile_tool/issues/1021)).
 
 ### Security
 - **League client credentials**: Rust resolves the lockfile credentials and verifies the client session before making requests. The webview no longer receives the port or token ([#1015](https://github.com/lenny-ts/league_profile_tool/issues/1015)).
@@ -25,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Settings reset**: Report which League client operations failed and keep local settings and Pengu overrides available for retry ([#1029](https://github.com/lenny-ts/league_profile_tool/issues/1029), [PR #1049](https://github.com/lenny-ts/league_profile_tool/pull/1049) by [@pranjul332](https://github.com/pranjul332)).
 - **Chat profile updates**: Skip writes when the current profile cannot be read or parsed, so unrelated fields are preserved ([#1030](https://github.com/lenny-ts/league_profile_tool/issues/1030), [PR #1038](https://github.com/lenny-ts/league_profile_tool/pull/1038) by [@Mustikx](https://github.com/Mustikx)).
 - **Last.fm profiles**: Malformed percent encoding in profile URLs no longer crashes the music settings ([PR #1031](https://github.com/lenny-ts/league_profile_tool/pull/1031) by [@pranjul332](https://github.com/pranjul332)).
-- **Analytics heartbeat**: Clear the request timeout after failed as well as successful requests ([PR #1026](https://github.com/lenny-ts/league_profile_tool/pull/1026) by [@etolip](https://github.com/etolip)).
 
 ### Changed
 - **Dependencies**: Updated the frontend group ([#1042](https://github.com/lenny-ts/league_profile_tool/pull/1042)), Jest DOM ([#1044](https://github.com/lenny-ts/league_profile_tool/pull/1044)), jsdom ([#1045](https://github.com/lenny-ts/league_profile_tool/pull/1045)), zip ([#1046](https://github.com/lenny-ts/league_profile_tool/pull/1046)), sysinfo ([#1047](https://github.com/lenny-ts/league_profile_tool/pull/1047)), and the Windows bindings ([#1048](https://github.com/lenny-ts/league_profile_tool/pull/1048)) through [Dependabot](https://github.com/apps/dependabot). Use a supported Node.js LTS release, starting with 22.22.2.
