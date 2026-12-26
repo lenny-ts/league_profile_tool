@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "league-profile-tool"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "base64 0.23.1",
  "dirs 7.0.0",

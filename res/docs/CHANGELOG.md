@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1]
+
+### Added
+- **System Logs**: Export the filtered view in its current sort order, or export the full log as before.
+
+### Fixed
+- **League client requests**: Stop retrying definitive HTTP errors. Lobby Manager skips incomplete friend records and clears stale selections after refresh or disconnect ([PR #1091](https://github.com/lenny-ts/league_profile_tool/pull/1091)).
+- **Profile backgrounds**: A failed champion catalog load offers a manual retry. Changing champions no longer lets an older response replace the current skin list ([PR #1085](https://github.com/lenny-ts/league_profile_tool/pull/1085)).
+- **Profile presets**: Reject unsupported chat statuses and backups with more than three challenge tokens. If League rejects a preset's bio, status, or icon, keep the previously saved value for Auto-Restore.
+- **Rank and challenges**: Report partial success when the chat rank changes but Profile Overview cannot be saved. The chat fallback fills only missing challenge data.
+- **Settings and themes**: Report failures to save Minimize to Tray and keep valid themes visible when a theme file is unreadable. Open Plugins Folder now opens an existing folder in Finder on macOS.
+- **Updates and Last.fm**: Show update notices only when the published version is newer ([PR #1092](https://github.com/lenny-ts/league_profile_tool/pull/1092)). The Last.fm connection test times out and can be retried.
+
+### Privacy
+- **Settings backups**: Export without the Last.fm API key. Importing a backup without a key preserves the key already configured on the device ([PR #1087](https://github.com/lenny-ts/league_profile_tool/pull/1087)).
+
+### Accessibility
+- **Desktop**: Respect reduced-motion preferences ([PR #1093](https://github.com/lenny-ts/league_profile_tool/pull/1093)), announce notifications to screen readers, provide one keyboard control per settings switch, and restore focus when friend removal is cancelled.
+- **Website**: Keep the mobile menu's expanded state in sync when following a navigation link ([PR #1086](https://github.com/lenny-ts/league_profile_tool/pull/1086)).
+
+### Documentation and maintenance
+- Add a support guide, update contributor instructions and private vulnerability reporting, and clarify that VirusTotal scans cover release URLs.
+- Check website media and interactions before deployment, and run Rust unit tests in CI.
+
+See the [full changes since v2.1.0](https://github.com/lenny-ts/league_profile_tool/compare/v2.1.0...v2.1.1).
+
 ## [2.1.0]
 
 ### Added
