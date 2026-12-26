@@ -4,10 +4,8 @@ interface ParsedVersion {
 }
 
 function parseVersion(raw: string): ParsedVersion | null {
-    const match = /^v?((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i.exec(raw.trim());
-    if (!match) return null;
-
-    const [, version, suffix] = match;
+    const [, version, suffix] = /^v?((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i.exec(raw.trim()) ?? [];
+    if (!version) return null;
     const prerelease = suffix?.split('.') ?? [];
     if (prerelease.some(part => /^0\d+$/.test(part))) return null;
     return { core: version.split('.'), prerelease };
@@ -49,8 +47,8 @@ export function compareVersions(a: string, b: string): number | null {
     const parsedB = parseVersion(b);
     if (!parsedA || !parsedB) return null;
 
-    for (let i = 0; i < parsedA.core.length; i++) {
-        const order = compareDigits(parsedA.core[i], parsedB.core[i]);
+    for (const [index, left] of parsedA.core.entries()) {
+        const order = compareDigits(left, parsedB.core[index] ?? '0');
         if (order !== 0) return order;
     }
 
