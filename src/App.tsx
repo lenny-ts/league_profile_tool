@@ -53,6 +53,7 @@ import FriendManagerTab from "./components/tabs/FriendManagerTab";
 import PresetsTab from "./components/tabs/PresetsTab";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { applyWindowSizePreset, getSavedWindowSizePreset } from "./utils/windowSize";
+import { isUpdateAvailable } from "./utils/version";
 
 const TAB_TITLES: Record<string, string> = {
   home: "Dashboard",
@@ -274,7 +275,7 @@ function App() {
             <NavItem icon={<UserMinus size={18} />} label="Friends" active={activeTab === 'friends'} onClick={() => setActiveTab('friends')} collapsed={isCollapsed} />
             <NavItem icon={<Users size={18} />} label="Lobby Manager" active={activeTab === 'lobby'} onClick={() => setActiveTab('lobby')} collapsed={isCollapsed} />
             <NavItem icon={<Terminal size={18} />} label="System Logs" active={activeTab === 'logs'} onClick={() => setActiveTab('logs')} collapsed={isCollapsed} />
-            <NavItem icon={<Settings size={18} />} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} hasUpdate={!!latestVersion && clientVersion !== latestVersion} collapsed={isCollapsed} />
+            <NavItem icon={<Settings size={18} />} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} hasUpdate={isUpdateAvailable(clientVersion, latestVersion)} collapsed={isCollapsed} />
           </div>
         </div>
 

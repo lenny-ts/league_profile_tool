@@ -148,4 +148,32 @@ describe('App Component', () => {
         const logsTabBtn = screen.getByText(/System Logs/i).closest('.nav-item') as HTMLElement;
         fireEvent.keyDown(logsTabBtn, { key: 'Enter', code: 'Enter' });
     });
+
+    it.each([
+        { installed: '2.9.0', published: 'v2.10.0', expectBadge: true },
+        { installed: '2.10.0', published: 'v2.10.0', expectBadge: false },
+        { installed: '2.10.0', published: 'v2.9.0', expectBadge: false },
+    ])('update badge for installed $installed vs published $published', async ({ installed, published, expectBadge }) => {
+        vi.mocked(app.getVersion).mockResolvedValue(installed);
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+            ok: true,
+            json: async () => ({ tag_name: published }),
+        } as Response);
+
+        try {
+            render(<App />);
+            expect(await screen.findByText('Home')).toBeDefined();
+            await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+
+            if (expectBadge) {
+                expect(await screen.findByLabelText('Update available')).toBeInTheDocument();
+            } else {
+                await waitFor(() => {
+                    expect(screen.queryByLabelText('Update available')).not.toBeInTheDocument();
+                });
+            }
+        } finally {
+            fetchSpy.mockRestore();
+        }
+    });
 });
