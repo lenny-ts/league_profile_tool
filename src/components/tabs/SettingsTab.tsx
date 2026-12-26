@@ -8,6 +8,7 @@ import { patchChatLol } from '../../utils/chatMe';
 import { applyWindowSizePreset, getSavedWindowSizePreset, WINDOW_SIZE_PRESETS, WindowSizePreset } from '../../utils/windowSize';
 import { AUTO_ENFORCE_CATEGORIES, AutoEnforceCategory, isAutoEnforceEnabled, readAutoEnforceCategories } from '../../utils/autoEnforceSettings';
 import { keepStoredLastFmKey, stripSecretsForExport } from '../../utils/settingsBackup';
+import { MUSIC_BIO_SETTINGS_KEY } from '../../storageKeys';
 
 const MAX_STORAGE_VALUE_LENGTH = 10000;
 
@@ -301,11 +302,14 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             const data = JSON.parse(text) as Record<string, string | null>;
             ALL_SAVED_KEYS.forEach(key => {
                 if (key in data) {
-                    if (data[key] === null) {
+                    const imported = data[key];
+                    const value = key === MUSIC_BIO_SETTINGS_KEY
+                        ? keepStoredLastFmKey(imported === null ? null : sanitizeForStorage(imported), localStorage.getItem(key))
+                        : imported === null ? null : sanitizeForStorage(imported);
+                    if (value === null) {
                         localStorage.removeItem(key);
                     } else {
-                        const value = keepStoredLastFmKey(key, data[key] ?? null, localStorage.getItem(key));
-                        localStorage.setItem(key, sanitizeForStorage(value));
+                        localStorage.setItem(key, value);
                     }
                 }
             });

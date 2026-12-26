@@ -18,28 +18,23 @@ export function stripSecretsForExport(data: Record<string, string | null>): Reco
     const musicBio = copy[MUSIC_BIO_SETTINGS_KEY];
     if (typeof musicBio === 'string') {
         const parsed = parseSettingsObject(musicBio);
-        if (parsed) {
-            delete parsed[LASTFM_KEY_FIELD];
-            copy[MUSIC_BIO_SETTINGS_KEY] = JSON.stringify(parsed);
-        }
+        delete parsed?.[LASTFM_KEY_FIELD];
+        copy[MUSIC_BIO_SETTINGS_KEY] = parsed ? JSON.stringify(parsed) : null;
     }
     return copy;
 }
 
 /** Keep the stored Last.fm API key when an imported backup does not include one. */
-export function keepStoredLastFmKey(key: string, importedValue: string | null, existingValue: string | null): string | null {
-    if (key !== MUSIC_BIO_SETTINGS_KEY || typeof importedValue !== 'string' || typeof existingValue !== 'string') {
-        return importedValue;
-    }
-    const imported = parseSettingsObject(importedValue);
-    if (!imported) return importedValue;
+export function keepStoredLastFmKey(importedValue: string | null, existingValue: string | null): string | null {
+    const imported = importedValue === null ? {} : parseSettingsObject(importedValue);
+    if (!imported) return existingValue;
 
     const importedKey = imported[LASTFM_KEY_FIELD];
     if (typeof importedKey === 'string' && importedKey.trim() !== '') {
         return importedValue;
     }
 
-    const existing = parseSettingsObject(existingValue);
+    const existing = existingValue === null ? null : parseSettingsObject(existingValue);
     const existingKey = existing?.[LASTFM_KEY_FIELD];
     if (typeof existingKey !== 'string' || existingKey.trim() === '') return importedValue;
 

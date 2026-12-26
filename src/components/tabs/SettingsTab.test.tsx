@@ -581,5 +581,21 @@ describe('SettingsTab', () => {
                 expect(stored.lastfmApiKey).toBe('imported-key');
             });
         });
+
+        it('should keep the configured key when the backup has no music settings', async () => {
+            localStorage.setItem('music_bio_settings_v1', JSON.stringify({
+                lastfmUsername: 'old-user',
+                lastfmApiKey: 'configured-key',
+            }));
+            mockOpen.mockResolvedValue('/fake/path.json');
+            mockInvoke.mockResolvedValue(JSON.stringify({ music_bio_settings_v1: null }));
+
+            render(<SettingsTab {...mockProps} showToast={vi.fn()} />);
+            fireEvent.click(screen.getByText('Import'));
+            await waitFor(() => {
+                expect(JSON.parse(localStorage.getItem('music_bio_settings_v1') || '{}'))
+                    .toEqual({ lastfmApiKey: 'configured-key' });
+            });
+        });
     });
 });
