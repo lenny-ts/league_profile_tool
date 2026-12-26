@@ -11,7 +11,51 @@ permissions:
   contents: write
 
 jobs:
+  recover-macos:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/recovery/v2.1.1-macos'
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: c080a7ca7c329069f5e4e0db5315e83c559609dc
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - run: npm ci
+
+      - name: Build Apple Silicon disk image
+        env:
+          APPLE_SIGNING_IDENTITY: "-"
+          VITE_ANALYTICS_HEARTBEAT_URL: ${{ secrets.ANALYTICS_HEARTBEAT_URL }}
+        run: npm run tauri build -- --target aarch64-apple-darwin --bundles dmg
+
+      - name: Verify the binary architecture and disk image
+        run: |
+          set -euo pipefail
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          app="$bundle/macos/League-Profile-Tool.app"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo -verify_arch arm64 "$app/Contents/MacOS/$executable"
+          hdiutil verify "$bundle/dmg/League-Profile-Tool_2.1.1_aarch64.dmg"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: league-profile-tool-2.1.1-macos-arm64
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/League-Profile-Tool_2.1.1_aarch64.dmg
+          if-no-files-found: error
+
   test-and-lint:
+    if: github.ref != 'refs/heads/recovery/v2.1.1-macos'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
