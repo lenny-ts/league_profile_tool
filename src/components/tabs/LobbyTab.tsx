@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Users, Play, RefreshCw, UserCheck } from 'lucide-react';
 import { LcuInfo } from '../../hooks/useLcu';
 
@@ -14,6 +14,12 @@ interface Friend {
     summonerName: string;
     availability: string;
 }
+
+const isInvitable = (friend: any): boolean =>
+    !!friend
+    && Number.isSafeInteger(friend.summonerId) && friend.summonerId > 0
+    // Only Online (chat) or DND (dnd) friends
+    && (friend.availability === "chat" || friend.availability === "dnd");
 
 const getErrorMessage = (error: unknown): string => {
     if (typeof error === 'string') return error;
@@ -36,32 +42,40 @@ const LobbyTab: React.FC<LobbyTabProps> = ({ lcu, showToast, addLog, lcuRequest 
     const [friends, setFriends] = useState<Friend[]>([]);
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [isRefreshingFriends, setIsRefreshingFriends] = useState(false);
+    const refreshVersion = useRef(0);
 
     const refreshFriends = useCallback(async () => {
         if (!lcu) return;
+        const version = ++refreshVersion.current;
         setIsRefreshingFriends(true);
         try {
             const res: any = await lcuRequest("GET", "/lol-chat/v1/friends");
-            if (Array.isArray(res)) {
-                // Filter only Online (chat) or DND (dnd) friends
-                const available = res
-                    .filter(f => f.availability === "chat" || f.availability === "dnd")
+            if (version === refreshVersion.current && Array.isArray(res)) {
+                const available: Friend[] = res
+                    .filter(isInvitable)
                     .map(f => ({
                         summonerId: f.summonerId,
                         summonerName: f.gameName ? `${f.gameName}#${f.gameTag}` : (f.name || "Unknown"),
                         availability: f.availability
                     }));
+                const availableIds = new Set(available.map(f => f.summonerId));
                 setFriends(available);
+                setSelectedIds(prev => prev.filter(id => availableIds.has(id)));
             }
         } catch (err) {
             addLog(`Failed to fetch friends: ${err}`);
         } finally {
-            setIsRefreshingFriends(false);
+            if (version === refreshVersion.current) setIsRefreshingFriends(false);
         }
     }, [lcu, lcuRequest, addLog]);
 
     useEffect(() => {
+        // Another session can be another account, so nothing from the old one stays.
+        setFriends([]);
+        setSelectedIds([]);
         if (lcu) refreshFriends();
+        else setIsRefreshingFriends(false);
+        return () => { refreshVersion.current++; };
     }, [lcu, refreshFriends]);
 
     const sendInvites = async (idsToInvite: number[]) => {
