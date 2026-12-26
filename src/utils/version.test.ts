@@ -24,6 +24,12 @@ describe('version comparison', () => {
         expect(isUpdateAvailable('2.1.0', '')).toBe(false);
         expect(isUpdateAvailable('', '2.1.0')).toBe(false);
         expect(isUpdateAvailable('2.1.0', 'invalid')).toBe(false);
+        expect(isUpdateAvailable('2.1.0', '2.10.0-beta..1')).toBe(false);
         expect(compareVersions('invalid', '2.1.0')).toBeNull();
+    });
+
+    it('compares large numeric identifiers exactly and ignores build metadata', () => {
+        expect(isUpdateAvailable('2.1.0-beta.9007199254740992', '2.1.0-beta.9007199254740993')).toBe(true);
+        expect(isUpdateAvailable('2.1.0+local', '2.1.0+published')).toBe(false);
     });
 });

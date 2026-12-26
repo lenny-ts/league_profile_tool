@@ -1,27 +1,21 @@
 interface ParsedVersion {
-    core: number[];
+    core: string[];
     prerelease: string[];
 }
 
 function parseVersion(raw: string): ParsedVersion | null {
-    const trimmed = raw.trim().replace(/^v/i, '');
-    if (!trimmed) return null;
+    const match = /^v?((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i.exec(raw.trim());
+    if (!match) return null;
 
-    const withoutBuild = trimmed.split('+', 1)[0] ?? '';
-    const dashIndex = withoutBuild.indexOf('-');
-    const coreStr = dashIndex === -1 ? withoutBuild : withoutBuild.slice(0, dashIndex);
-    const preStr = dashIndex === -1 ? '' : withoutBuild.slice(dashIndex + 1);
+    const [, version, suffix] = match;
+    const prerelease = suffix?.split('.') ?? [];
+    if (prerelease.some(part => /^0\d+$/.test(part))) return null;
+    return { core: version.split('.'), prerelease };
+}
 
-    if (!coreStr) return null;
-    const coreParts = coreStr.split('.');
-    const core: number[] = [];
-    for (const part of coreParts) {
-        if (!/^\d+$/.test(part)) return null;
-        core.push(Number(part));
-    }
-
-    const prerelease = preStr ? preStr.split('.').filter(Boolean) : [];
-    return { core, prerelease };
+function compareDigits(left: string, right: string): number {
+    if (left.length !== right.length) return left.length - right.length;
+    return left === right ? 0 : left < right ? -1 : 1;
 }
 
 function comparePrerelease(a: string[], b: string[]): number {
@@ -40,7 +34,7 @@ function comparePrerelease(a: string[], b: string[]): number {
         const leftNum = /^\d+$/.test(left);
         const rightNum = /^\d+$/.test(right);
         if (leftNum && rightNum) {
-            return Number(left) < Number(right) ? -1 : 1;
+            return compareDigits(left, right);
         }
         if (leftNum !== rightNum) {
             return leftNum ? -1 : 1;
@@ -55,11 +49,9 @@ export function compareVersions(a: string, b: string): number | null {
     const parsedB = parseVersion(b);
     if (!parsedA || !parsedB) return null;
 
-    const len = Math.max(parsedA.core.length, parsedB.core.length);
-    for (let i = 0; i < len; i++) {
-        const left = parsedA.core[i] ?? 0;
-        const right = parsedB.core[i] ?? 0;
-        if (left !== right) return left < right ? -1 : 1;
+    for (let i = 0; i < parsedA.core.length; i++) {
+        const order = compareDigits(parsedA.core[i], parsedB.core[i]);
+        if (order !== 0) return order;
     }
 
     return comparePrerelease(parsedA.prerelease, parsedB.prerelease);
