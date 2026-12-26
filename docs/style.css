@@ -843,18 +843,21 @@ footer {
 @media (max-width: 768px) {
   .nav-links { display: none; }
   .nav-right { display: none; }
-  .nav-burger { display: flex; }
+  .nav-burger { display: flex; z-index: 100; }
 
   .nav-mobile {
     display: none;
     flex-direction: column;
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto;
+    /* The blurred header is the containing block for this fixed menu. */
+    height: 100dvh;
+    overflow-y: auto;
     background: rgba(9,9,11,0.96);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
     gap: 2rem;
     z-index: 99;
   }
