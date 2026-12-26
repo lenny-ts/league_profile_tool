@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import LobbyTab from './LobbyTab';
 
 describe('LobbyTab', () => {
@@ -179,6 +179,90 @@ describe('LobbyTab', () => {
 
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(
             'Failed to send invitations: Unknown error (could not convert rejection value)', 'error'
+        ));
+    });
+
+    const lobbyTab = (lcu: typeof mockLcu | null) => (
+        <LobbyTab lcu={lcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />
+    );
+    const refreshButton = (container: HTMLElement) => container.querySelector('.refresh-icon-btn') as HTMLButtonElement;
+
+    it('invites only selected friends that are still available after a refresh', async () => {
+        const { container } = render(lobbyTab(mockLcu));
+        fireEvent.click(await screen.findByText('Lobby Friend 1#TAG'));
+        fireEvent.click(screen.getByText('Lobby Friend 2#TAG'));
+        expect(screen.getByText('INVITE SELECTED (2)')).toBeDefined();
+
+        mockLcuRequest.mockResolvedValue([{ ...mockFriends[0], availability: 'offline' }, mockFriends[1]]);
+        fireEvent.click(refreshButton(container));
+        fireEvent.click(await screen.findByText('INVITE SELECTED (1)'));
+
+        await waitFor(() => expect(mockLcuRequest).toHaveBeenCalledWith(
+            'POST', '/lol-lobby/v2/lobby/invitations', [{ toSummonerId: 202 }]
+        ));
+    });
+
+    it('keeps the list and the selection when a refresh fails', async () => {
+        const { container } = render(lobbyTab(mockLcu));
+        fireEvent.click(await screen.findByText('Lobby Friend 1#TAG'));
+
+        mockLcuRequest.mockRejectedValueOnce('LCU Error 500 Internal Server Error: {}');
+        fireEvent.click(refreshButton(container));
+
+        await waitFor(() => expect(mockAddLog).toHaveBeenCalledWith(expect.stringContaining('Failed to fetch friends')));
+        expect(screen.getByText('INVITE SELECTED (1)')).toBeDefined();
+        expect(screen.getByText('INVITE ALL AVAILABLE (2)')).toBeDefined();
+    });
+
+    it('clears the list and the selection on disconnect', async () => {
+        const { rerender } = render(lobbyTab(mockLcu));
+        fireEvent.click(await screen.findByText('Lobby Friend 1#TAG'));
+
+        rerender(lobbyTab(null));
+        expect(screen.queryByText('Lobby Friend 1#TAG')).toBeNull();
+        expect(screen.getByText('INVITE SELECTED (0)')).toBeDefined();
+
+        rerender(lobbyTab({ sessionId: 5678 }));
+        await screen.findByText('Lobby Friend 1#TAG');
+        expect(screen.getByText('INVITE SELECTED (0)')).toBeDefined();
+    });
+
+    it('drops the old list when the session changes and the new list does not load', async () => {
+        const { rerender } = render(lobbyTab(mockLcu));
+        fireEvent.click(await screen.findByText('Lobby Friend 1#TAG'));
+
+        mockLcuRequest.mockRejectedValueOnce('LCU Error 500 Internal Server Error: {}');
+        rerender(lobbyTab({ sessionId: 5678 }));
+
+        await waitFor(() => expect(mockAddLog).toHaveBeenCalledWith(expect.stringContaining('Failed to fetch friends')));
+        expect(screen.queryByText('Lobby Friend 1#TAG')).toBeNull();
+        expect(screen.getByText('INVITE SELECTED (0)')).toBeDefined();
+    });
+
+    it('ignores a friend list that arrives after a disconnect', async () => {
+        let answer: (friends: typeof mockFriends) => void = () => {};
+        mockLcuRequest.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+        const { container, rerender } = render(lobbyTab(mockLcu));
+
+        rerender(lobbyTab(null));
+        await act(async () => answer(mockFriends));
+
+        expect(screen.queryByText('Lobby Friend 1#TAG')).toBeNull();
+        expect(refreshButton(container).className).not.toContain('loading');
+    });
+
+    it('shows and invites only friends with a usable summoner ID', async () => {
+        const withoutId = { gameName: 'Lobby Friend 2', gameTag: 'TAG', availability: 'chat' };
+        mockLcuRequest.mockResolvedValue([null, withoutId, { ...withoutId, summonerId: null }, { ...withoutId, summonerId: 0 }, mockFriends[2], mockFriends[0]]);
+        render(lobbyTab(mockLcu));
+
+        await screen.findByText('Lobby Friend 1#TAG');
+        expect(screen.queryByText('Lobby Friend 2#TAG')).toBeNull();
+        expect(screen.queryByText('Offline Friend#TAG')).toBeNull();
+        fireEvent.click(screen.getByText('INVITE ALL AVAILABLE (1)'));
+
+        await waitFor(() => expect(mockLcuRequest).toHaveBeenCalledWith(
+            'POST', '/lol-lobby/v2/lobby/invitations', [{ toSummonerId: 201 }]
         ));
     });
 });

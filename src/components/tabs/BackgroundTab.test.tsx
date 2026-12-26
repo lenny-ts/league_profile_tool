@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const mockInvoke = vi.fn();
 const mockOpen = vi.fn();
@@ -154,6 +154,41 @@ describe('BackgroundTab', () => {
             expect(screen.getByText('Justicar Aatrox')).toBeDefined();
             expect(screen.getByText('← BACK')).toBeDefined();
         });
+    });
+
+    it('keeps the current champion skins when an earlier request resolves last', async () => {
+        const aatroxResponse = Promise.withResolvers<typeof mockSkins>();
+        const ahriResponse = Promise.withResolvers<typeof mockAhriSkins>();
+        const fetchMock = vi.mocked(globalThis.fetch);
+        const fetchDefault = fetchMock.getMockImplementation()!;
+        fetchMock.mockImplementation((input, init) => {
+            const url = String(input);
+            if (url.includes('champions/1.json')) {
+                return aatroxResponse.promise.then(data => new Response(JSON.stringify(data)));
+            }
+            if (url.includes('champions/103.json')) {
+                return ahriResponse.promise.then(data => new Response(JSON.stringify(data)));
+            }
+            return fetchDefault(input, init);
+        });
+
+        render(<BackgroundTab {...createProps()} />);
+        fireEvent.click(await screen.findByText('Aatrox'));
+        expect(screen.getByText('Loading skins...')).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: '← BACK' }));
+        fireEvent.click(screen.getByText('Ahri'));
+        expect(screen.getByText('Loading skins...')).toBeVisible();
+
+        await act(async () => {
+            ahriResponse.resolve(mockAhriSkins);
+        });
+        expect(screen.getByText('Dynasty Ahri')).toBeVisible();
+
+        await act(async () => {
+            aatroxResponse.resolve(mockSkins);
+        });
+        expect(screen.getByText('Dynasty Ahri')).toBeVisible();
+        expect(screen.queryByText('Justicar Aatrox')).toBeNull();
     });
 
     it('should apply background when a skin is selected and clicked', async () => {

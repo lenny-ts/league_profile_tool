@@ -1,16 +1,16 @@
 # Contributing to League Profile Tool
 
-First off, thank you for considering contributing to League Profile Tool! It's people like you that make this a great tool for the League community.
+First off, thank you for considering contributing to League Profile Tool! It's people like you that make this tool better.
 
 ## How Can I Help?
 
 ### Reporting Bugs
-- Use the [Bug Report Template](https://github.com/lenny-ts/league_profile_tool/issues/new?template=bug_report.md).
+- Use the [Bug Report Template](https://github.com/lenny-ts/league_profile_tool/issues/new?template=bug_report.yml).
 - Include as much detail as possible (logs from the "Logs" tab are very helpful!).
 
 ### Suggesting Enhancements
 - Check the issues list to see if the idea has already been suggested.
-- Use the [Feature Request Template](https://github.com/lenny-ts/league_profile_tool/issues/new?template=feature_request.md).
+- Use the [Feature Request Template](https://github.com/lenny-ts/league_profile_tool/issues/new?template=feature_request.yml).
 
 ### Pull Requests
 1. Fork the repo and create your branch from `main`.
@@ -21,16 +21,20 @@ First off, thank you for considering contributing to League Profile Tool! It's p
 
 ## Development Setup
 
-1. **Prerequisites**: Node.js v20+, Rust (latest stable).
+1. **Prerequisites**: a supported Node.js LTS release, at least 22.22.2, Rust (latest stable).
 2. **Setup**:
    ```bash
-   npm install
+   npm ci
    ```
 3. **Run Dev Mode**:
    ```bash
    npm run tauri dev
    ```
-4. **Build**:
+4. **Test**:
+   ```bash
+   npm test
+   ```
+5. **Build**:
    ```bash
    npm run tauri build
    ```

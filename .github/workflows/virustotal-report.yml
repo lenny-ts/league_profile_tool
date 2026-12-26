@@ -94,7 +94,7 @@ jobs:
             echo "- Generated At (UTC): $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
             echo "- Source: [VirusTotal](https://www.virustotal.com/)"
             echo
-            echo "## Asset Scan Results"
+            echo "## Release URL Scan Results"; echo; echo "VirusTotal scanned the release download URLs, not the downloaded files themselves; each verdict applies to the URL as submitted."
             echo
             echo "| Asset | Verdict | Malicious | Suspicious | Undetected | Harmless | Report |"
             echo "|---|---:|---:|---:|---:|---:|---|"
