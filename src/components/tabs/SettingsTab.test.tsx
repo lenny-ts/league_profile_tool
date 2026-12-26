@@ -76,10 +76,14 @@ describe('SettingsTab', () => {
         });
     });
 
-    it('should have accessible labels for switches', () => {
-        render(<SettingsTab {...mockProps} />);
-        expect(screen.getByText('Toggle Auto-launch')).toHaveClass('sr-only');
-        expect(screen.getByText('Toggle Minimize to Tray')).toHaveClass('sr-only');
+    it('exposes one native button per settings switch with a name and state', () => {
+        render(<SettingsTab {...mockProps} minimizeToTray />);
+        const autoLaunch = screen.getByRole('switch', { name: 'Auto-launch', checked: false });
+        const minimize = screen.getByRole('switch', { name: 'Minimize to Tray', checked: true });
+        expect(autoLaunch.tagName).toBe('BUTTON');
+        expect(minimize.tagName).toBe('BUTTON');
+        expect(autoLaunch.querySelector('input')).toBeNull();
+        expect(minimize.querySelector('input')).toBeNull();
     });
 
     it('should show update panel when a new version is available', () => {

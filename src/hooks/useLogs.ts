@@ -17,12 +17,12 @@ export function useLogs() {
         setLogs(prev => [{ id, time: timestamp, msg }, ...prev].slice(0, 50));
     }, []);
 
-    const exportLogs = useCallback(async (showToast: (text: string, type: string) => void) => {
-        if (!logs.length) {
+    const exportLogs = useCallback(async (showToast: (text: string, type: string) => void, entries = logs) => {
+        if (!entries.length) {
             showToast("No logs to export", "error");
             return;
         }
-        const lines = logs.map(log => `[${log.time}] ${log.msg}`);
+        const lines = entries.map(log => `[${log.time}] ${log.msg}`);
         const content = lines.join("\n");
         try {
             const defaultName = `league-profile-tool-logs-${new Date().toISOString().slice(0, 19).replaceAll(/[:T]/g, "-")}.txt`;

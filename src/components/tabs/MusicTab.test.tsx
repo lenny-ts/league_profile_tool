@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import MusicTab from './MusicTab';
 import { defaultMusicBioSettings } from '../../hooks/useMusicSync';
 
@@ -58,6 +58,26 @@ describe('MusicTab', () => {
             expect(fetch).toHaveBeenCalled();
             expect(mockProps.showToast).toHaveBeenCalledWith("Last.fm connected", "success");
         });
+    });
+
+    it('aborts a stalled connection test and allows a retry', async () => {
+        vi.useFakeTimers();
+        try {
+            const musicBio = { ...defaultMusicBioSettings(), lastfmUsername: 'user', lastfmApiKey: 'key' };
+            vi.mocked(fetch).mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+                options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+            }));
+            render(<MusicTab {...mockProps} musicBio={musicBio} />);
+            fireEvent.click(screen.getByText('Quick Setup Guide'));
+            const testButton = screen.getByText('Test Setup');
+            fireEvent.click(testButton);
+            expect(testButton).toBeDisabled();
+            await act(() => vi.advanceTimersByTimeAsync(10_000));
+            expect(mockProps.showToast).toHaveBeenCalledWith('Last.fm connection timed out. Try again.', 'error');
+            expect(testButton).toBeEnabled();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('should handle normalization in input', () => {

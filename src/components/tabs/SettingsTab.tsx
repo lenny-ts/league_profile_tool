@@ -343,7 +343,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         <p className="ui-section-header__description">Choose how the application behaves in Windows and with the League Client.</p>
                     </div>
                 </div>
-                <button type="button" className="settings-row ui-settings-row" onClick={async () => {
+                <button type="button" className="settings-row ui-settings-row" role="switch" aria-checked={isAutostartEnabled}
+                    aria-labelledby="auto-launch-label" aria-describedby="auto-launch-description" onClick={async () => {
                     const newState = !isAutostartEnabled;
                     try {
                         if (newState) await enable(); else await disable();
@@ -355,24 +356,21 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     }
                 }}>
                     <div className="settings-info">
-                        <span className="settings-label">Auto-launch</span>
-                        <p className="settings-desc">Launch the app automatically when your PC starts.</p>
+                        <span id="auto-launch-label" className="settings-label">Auto-launch</span>
+                        <p id="auto-launch-description" className="settings-desc">Launch the app automatically when your PC starts.</p>
                     </div>
-                    <span className="switch">
-                        <span className="sr-only">Toggle Auto-launch</span>
-                        <input type="checkbox" checked={isAutostartEnabled} readOnly />
+                    <span className="switch" aria-hidden="true">
                         <span className="slider"></span>
                     </span>
                 </button>
 
-                <button type="button" className="settings-row ui-settings-row" onClick={toggleMinimizeToTray}>
+                <button type="button" className="settings-row ui-settings-row" role="switch" aria-checked={minimizeToTray}
+                    aria-labelledby="minimize-to-tray-label" aria-describedby="minimize-to-tray-description" onClick={toggleMinimizeToTray}>
                     <div className="settings-info">
-                        <span className="settings-label">Minimize to Tray</span>
-                        <p className="settings-desc">Close button will minimize the app to the system tray.</p>
+                        <span id="minimize-to-tray-label" className="settings-label">Minimize to Tray</span>
+                        <p id="minimize-to-tray-description" className="settings-desc">Close button will minimize the app to the system tray.</p>
                     </div>
-                    <span className="switch">
-                        <span className="sr-only">Toggle Minimize to Tray</span>
-                        <input type="checkbox" checked={minimizeToTray} readOnly />
+                    <span className="switch" aria-hidden="true">
                         <span className="slider"></span>
                     </span>
                 </button>

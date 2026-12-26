@@ -384,13 +384,19 @@ describe('BackgroundTab', () => {
         expect(await screen.findByText('#555')).toBeDefined();
     });
 
-    it('should show error toast if champion fetch fails', async () => {
-        globalThis.fetch = vi.fn().mockResolvedValue({ ok: false });
+    it('waits for the user to retry after a champion catalog failure', async () => {
+        const fetchCatalog = vi.mocked(globalThis.fetch);
+        fetchCatalog.mockResolvedValueOnce({ ok: false } as Response);
         const props = createProps();
         
         render(<BackgroundTab {...props} />);
 
         await waitFor(() => expect(props.showToast).toHaveBeenCalledWith('Failed to load champion list', 'error'));
+        const retry = screen.getByRole('button', { name: 'Retry' });
+        expect(fetchCatalog).toHaveBeenCalledTimes(1);
+        fireEvent.click(retry);
+        expect(await screen.findByText('Aatrox')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     });
 
     it('should include supplemental skins from JSON data', async () => {

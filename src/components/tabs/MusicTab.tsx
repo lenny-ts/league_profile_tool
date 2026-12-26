@@ -93,9 +93,11 @@ const MusicTab: React.FC<MusicTabProps> = ({ lcu, musicBio, setMusicBio, showToa
         }
 
         setLastFmCheckLoading(true);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10_000);
         try {
             const url = `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${encodeURIComponent(username)}&api_key=${encodeURIComponent(apiKey)}&format=json&limit=1`;
-            const response = await fetch(url);
+            const response = await fetch(url, { signal: controller.signal });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
             const payload = await response.json();
@@ -104,9 +106,15 @@ const MusicTab: React.FC<MusicTabProps> = ({ lcu, musicBio, setMusicBio, showToa
             showToast("Last.fm connected", "success");
             addLog("Last.fm credentials validated.");
         } catch (err) {
-            showToast("Last.fm validation failed", "error");
-            addLog(`Last.fm validation failed: ${err}`);
+            if (controller.signal.aborted) {
+                showToast("Last.fm connection timed out. Try again.", "error");
+                addLog("Last.fm connection test timed out.");
+            } else {
+                showToast("Last.fm validation failed", "error");
+                addLog(`Last.fm validation failed: ${err}`);
+            }
         } finally {
+            clearTimeout(timeout);
             setLastFmCheckLoading(false);
         }
     };

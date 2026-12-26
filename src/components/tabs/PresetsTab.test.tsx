@@ -129,11 +129,20 @@ describe('PresetsTab', () => {
         render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
         await screen.findByText('Classic Solo Queue');
         vi.mocked(invoke).mockResolvedValueOnce(JSON.stringify({
-            version: 1, presets: [{ ...mockPresets[0], tokens: 'invalid' }],
+            version: 1,
+            presets: [
+                { ...mockPresets[0], tokens: 'invalid' },
+                { ...mockPresets[0], id: 'four-tokens', tokens: '[1,2,3,4]' },
+                { ...mockPresets[0], id: 'invalid-status', availability: 'unknown' },
+                { ...mockPresets[0], id: 'nullable', name: 'Nullable preset', availability: null, tokens: null },
+            ],
         }));
         fireEvent.click(screen.getByRole('button', { name: 'Import presets' }));
 
         expect(await screen.findByText(/Entry 1.*invalid tokens/)).toBeInTheDocument();
+        expect(screen.getByText(/Entry 2.*invalid tokens/)).toBeInTheDocument();
+        expect(screen.getByText(/Entry 3.*invalid availability/)).toBeInTheDocument();
+        expect(screen.getByText('Nullable preset')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Replace all presets' })).toBeDisabled();
         expect(invoke).not.toHaveBeenCalledWith('save_presets', expect.anything());
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -249,6 +258,22 @@ describe('PresetsTab', () => {
             });
             expect(mockShowToast).toHaveBeenCalledWith('Preset "Classic Solo Queue" applied successfully!', 'success');
         });
+    });
+
+    it('keeps the previous saved bio if League rejects it and saves successful fields', async () => {
+        vi.mocked(invoke).mockImplementation(async command => {
+            if (command === 'update_bio') throw new Error('Rejected bio');
+            return JSON.stringify(mockPresets);
+        });
+        localStorage.setItem(SAVED_BIO_KEY, 'Previous bio');
+        render(<PresetsTab lcu={mockLcu} showToast={mockShowToast} addLog={mockAddLog} lcuRequest={mockLcuRequest} />);
+        fireEvent.click(await screen.findByText('LOAD'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(
+            'Preset "Classic Solo Queue" applied partially (see logs).', 'error'
+        ));
+        expect(localStorage.getItem(SAVED_BIO_KEY)).toBe('Previous bio');
+        expect(localStorage.getItem(SAVED_AVAILABILITY_KEY)).toBe('dnd');
+        expect(localStorage.getItem(SAVED_ICON_KEY)).toBe('500');
     });
 
     it('removes an active GIF when loading a preset with a Riot background', async () => {

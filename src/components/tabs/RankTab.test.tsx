@@ -62,6 +62,27 @@ describe('RankTab', () => {
         expect(goldElements.length).toBeGreaterThan(0);
     });
 
+    it.each([true, false])('reports a partial result for config failure only with Overview enabled (%s)', async overviewEnabled => {
+        mockInvoke.mockRejectedValueOnce(new Error('Cannot write plugin config'));
+        const props = createMockProps();
+        render(<RankTab {...props} />);
+        await waitFor(() => expect(props.addLog).toHaveBeenCalledWith('Rank status synced successfully.'));
+        if (!overviewEnabled) {
+            fireEvent.click(screen.getByRole('button', { name: 'Toggle Profile Overview rank override' }));
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'APPLY' }));
+
+        await waitFor(() => {
+            expect(props.lcuRequest).toHaveBeenCalledWith('PUT', '/lol-chat/v1/me', expect.anything());
+            if (overviewEnabled) {
+                expect(props.showToast).toHaveBeenCalledWith('Chat rank applied, but Profile Overview could not be saved.', 'error');
+                expect(props.addLog).toHaveBeenCalledWith(expect.stringContaining('Cannot write plugin config'));
+            } else {
+                expect(props.showToast).toHaveBeenCalledWith('Rank Overrides Applied!', 'success');
+            }
+        });
+    });
+
     it('should apply a custom League Points value to the overview config', async () => {
         const props = createMockProps();
         render(<RankTab {...props} />);

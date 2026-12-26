@@ -43,9 +43,21 @@ describe('LogsTab', () => {
 
     it('should call exportLogs when export button is clicked', () => {
         render(<LogsTab {...mockProps} />);
-        const exportBtn = screen.getByText('EXPORT');
+        const exportBtn = screen.getByText('EXPORT ALL');
         fireEvent.click(exportBtn);
         expect(mockProps.exportLogs).toHaveBeenCalled();
+    });
+
+    it('exports matching log entries in the visible order and disables empty export', () => {
+        render(<LogsTab {...mockProps} />);
+        const search = screen.getByPlaceholderText('Search logs...');
+        fireEvent.change(search, { target: { value: 'error' } });
+        fireEvent.click(screen.getByTitle('Showing newest first. Click to show oldest first'));
+        const button = screen.getByRole('button', { name: 'EXPORT FILTERED' });
+        fireEvent.click(button);
+        expect(mockProps.exportLogs).toHaveBeenCalledWith(mockProps.showToast, [mockProps.logs[2], mockProps.logs[1]]);
+        fireEvent.change(search, { target: { value: 'no matches here' } });
+        expect(button).toBeDisabled();
     });
 
     it('should call clearLogs when clear button is clicked', () => {

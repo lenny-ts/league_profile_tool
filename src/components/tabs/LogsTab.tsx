@@ -4,7 +4,7 @@ import { LogEntry } from '../../hooks/useLogs';
 
 interface LogsTabProps {
     logs: LogEntry[];
-    exportLogs: (showToast: (text: string, type: string) => void) => Promise<void>;
+    exportLogs: (showToast: (text: string, type: string) => void, entries?: LogEntry[]) => Promise<void>;
     clearLogs: () => void;
     showToast: (text: string, type: string) => void;
 }
@@ -380,7 +380,10 @@ const LogsTab: React.FC<LogsTabProps> = ({ logs, exportLogs, clearLogs, showToas
                         <div className="log-divider" />
 
                         <button type="button" className="ghost-btn log-control-btn" onClick={handleCopyAll}>COPY</button>
-                        <button type="button" className="ghost-btn log-control-btn" onClick={() => exportLogs(showToast)}>EXPORT</button>
+                        <button type="button" className="ghost-btn log-control-btn" onClick={() => exportLogs(showToast)}>EXPORT ALL</button>
+                        <button type="button" className="ghost-btn log-control-btn" disabled={!filteredLogs.length} onClick={() => {
+                            void exportLogs(showToast, filteredLogs.map(({ id, time, originalMsg }) => ({ id, time, msg: originalMsg })));
+                        }}>EXPORT FILTERED</button>
                         <button type="button" className="ghost-btn log-control-btn" onClick={clearLogs}>CLEAR</button>
                     </div>
                 </div>

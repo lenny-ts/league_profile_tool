@@ -41,6 +41,15 @@ describe('ChallengeLevelTab', () => {
         await waitFor(() => expect(props.addLog).toHaveBeenCalledWith('Challenge level synced successfully.'));
     });
 
+    it('uses the chat fallback only for fields missing from the summary', async () => {
+        const props = createMockProps();
+        props.lcuRequest.mockResolvedValueOnce({ overallChallengeLevel: 'DIAMOND' });
+        render(<ChallengeLevelTab {...props} />);
+        await waitFor(() => expect(props.addLog).toHaveBeenCalledWith('Challenge level synced successfully.'));
+        expect(screen.getByLabelText('Challenge level preview')).toHaveTextContent('DIAMOND');
+        expect(screen.getByLabelText('Challenge Points')).toHaveValue(1200);
+    });
+
     it('should update the crystal readout and points inspector', async () => {
         const props = createMockProps();
         render(<ChallengeLevelTab {...props} />);

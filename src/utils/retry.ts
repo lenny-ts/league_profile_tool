@@ -9,6 +9,8 @@ function isRetryableError(error: unknown): boolean {
     if (msg.includes("invalid method")) return false;
     if (msg.includes("league client session changed")) return false;
     if (msg.includes("league of legends is not running")) return false;
+    const status = Number(/\blcu error (\d{3})\b/.exec(msg)?.[1]);
+    if (status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
     return true;
 }
 

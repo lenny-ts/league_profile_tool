@@ -12,6 +12,7 @@ export interface ProfilePreset {
 }
 
 const textFields = ['bio', 'availability', 'iconId', 'backgroundId', 'tokens', 'title', 'bannerAccent', 'crestBorder'] as const;
+const supportedAvailability = new Set(['chat', 'away', 'dnd', 'offline', 'mobile']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -24,7 +25,7 @@ function isId(value: string): boolean {
 function validTokens(value: string): boolean {
     try {
         const tokens: unknown = JSON.parse(value);
-        return Array.isArray(tokens) && tokens.every(id => Number.isSafeInteger(id) && id >= 0);
+        return Array.isArray(tokens) && tokens.length <= 3 && tokens.every(id => Number.isSafeInteger(id) && id >= 0);
     } catch {
         return false;
     }
@@ -52,6 +53,7 @@ export function readPresetBackup(text: string) {
             const value = entry[field];
             if (value === null || value === undefined) return false;
             if (typeof value !== 'string') return true;
+            if (field === 'availability') return !supportedAvailability.has(value);
             if (field === 'iconId' || field === 'backgroundId') return !isId(value);
             if (field === 'tokens') return !validTokens(value);
             return false;
