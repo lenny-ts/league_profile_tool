@@ -83,13 +83,18 @@ describe('SettingsTab', () => {
     });
 
     it('should show update panel when a new version is available', () => {
-        render(<SettingsTab {...mockProps} />);
+        render(<SettingsTab {...mockProps} clientVersion="2.9.0" latestVersion="2.10.0" />);
         expect(screen.getByText('New Enhancement Available')).toBeDefined();
         expect(screen.getByText('UPDATE NOW')).toHaveAttribute('href', 'https://github.com/lenny-ts/league_profile_tool/releases/latest');
     });
 
     it('should not show update panel when version is up to date', () => {
-        render(<SettingsTab {...mockProps} latestVersion="1.3.7" />);
+        render(<SettingsTab {...mockProps} clientVersion="2.10.0" latestVersion="2.10.0" />);
+        expect(screen.queryByText('New Enhancement Available')).toBeNull();
+    });
+
+    it('should not show update panel when installed version is newer than published release', () => {
+        render(<SettingsTab {...mockProps} clientVersion="2.10.0" latestVersion="2.9.0" />);
         expect(screen.queryByText('New Enhancement Available')).toBeNull();
     });
 

@@ -7,6 +7,7 @@ import { AUTO_ENFORCE_CATEGORIES_KEY, SAVED_AUTO_ENFORCE_KEY, SAVED_ENFORCE_OFFL
 import { patchChatLol } from '../../utils/chatMe';
 import { applyWindowSizePreset, getSavedWindowSizePreset, WINDOW_SIZE_PRESETS, WindowSizePreset } from '../../utils/windowSize';
 import { AUTO_ENFORCE_CATEGORIES, AutoEnforceCategory, isAutoEnforceEnabled, readAutoEnforceCategories } from '../../utils/autoEnforceSettings';
+import { isUpdateAvailable } from '../../utils/version';
 
 const MAX_STORAGE_VALUE_LENGTH = 10000;
 
@@ -523,7 +524,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 </div>
             </div>
 
-            {latestVersion && clientVersion !== latestVersion && (
+            {isUpdateAvailable(clientVersion, latestVersion) && (
                 <div className="card update-panel-hero">
                     <div className="update-content">
                         <div className="update-intel">
