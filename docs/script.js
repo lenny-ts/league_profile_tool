@@ -34,17 +34,18 @@
   const burger = document.getElementById('navBurger');
   const navMobile = document.getElementById('navMobile');
 
-  burger.addEventListener('click', () => {
-    const open = navMobile.classList.toggle('open');
-    burger.classList.toggle('active');
+  function setMobileMenuOpen(open) {
+    navMobile.classList.toggle('open', open);
+    burger.classList.toggle('active', open);
     burger.setAttribute('aria-expanded', open);
-  });
+  }
 
+  setMobileMenuOpen(false);
+  burger.addEventListener('click', () => {
+    setMobileMenuOpen(!navMobile.classList.contains('open'));
+  });
   navMobile.querySelectorAll('a').forEach(a => {
-    a.addEventListener('click', () => {
-      navMobile.classList.remove('open');
-      burger.classList.remove('active');
-    });
+    a.addEventListener('click', () => setMobileMenuOpen(false));
   });
 
   // Scroll-reveal
