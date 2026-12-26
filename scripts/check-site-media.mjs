@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
@@ -43,6 +44,24 @@ window.IntersectionObserver = class {
   unobserve() {}
 };
 window.eval(readFileSync(new URL('../docs/script.js', import.meta.url), 'utf8'));
+
+const burger = window.document.getElementById('navBurger');
+const navMobile = window.document.getElementById('navMobile');
+function checkMobileMenu(open) {
+  assert.equal(navMobile.classList.contains('open'), open, 'Mobile menu visibility');
+  assert.equal(burger.classList.contains('active'), open, 'Menu button appearance');
+  assert.equal(burger.getAttribute('aria-expanded'), String(open), 'Menu button aria-expanded');
+}
+checkMobileMenu(false);
+burger.click();
+checkMobileMenu(true);
+navMobile.querySelector('a').click();
+checkMobileMenu(false);
+burger.click();
+checkMobileMenu(true);
+burger.click();
+checkMobileMenu(false);
+
 const buttons = [...window.document.querySelectorAll('.video-play-button')];
 if (buttons.length !== 11) throw new Error('Each video needs a visible Play button');
 observers[0].callback([{ target: videos[0], isIntersecting: true }]);
