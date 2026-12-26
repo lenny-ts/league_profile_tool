@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0]
 
 ### Added
 - **Preset backups**: Export presets to JSON and preview a validated backup before merging or replacing saved presets ([#1022](https://github.com/lenny-ts/league_profile_tool/issues/1022)).
@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Dependencies**: Updated the frontend group ([#1042](https://github.com/lenny-ts/league_profile_tool/pull/1042)), Jest DOM ([#1044](https://github.com/lenny-ts/league_profile_tool/pull/1044)), jsdom ([#1045](https://github.com/lenny-ts/league_profile_tool/pull/1045)), zip ([#1046](https://github.com/lenny-ts/league_profile_tool/pull/1046)), sysinfo ([#1047](https://github.com/lenny-ts/league_profile_tool/pull/1047)), and the Windows bindings ([#1048](https://github.com/lenny-ts/league_profile_tool/pull/1048)) through [Dependabot](https://github.com/apps/dependabot). Use a supported Node.js LTS release, starting with 22.22.2.
 - **Contributors**: The README now uses contrib.rocks and links to the GitHub contributors graph, replacing the manually generated list maintained by the CLI in [PR #1043](https://github.com/lenny-ts/league_profile_tool/pull/1043).
+- **Maintenance updates**: Updated CodeQL ([#1057](https://github.com/lenny-ts/league_profile_tool/pull/1057)) and the npm ([#1058](https://github.com/lenny-ts/league_profile_tool/pull/1058)) and Cargo ([#1059](https://github.com/lenny-ts/league_profile_tool/pull/1059)) minor and patch dependency groups.
 
 Thanks to [@lenny-ts](https://github.com/lenny-ts) for reporting the issues and coordinating the fixes.
 
