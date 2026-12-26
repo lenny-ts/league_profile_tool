@@ -2,15 +2,15 @@
 
 ## Supported Versions
 
-Only the latest version of League Profile Editor is supported with security updates.
+Only the latest release of League Profile Tool receives security updates.
 
-| Version | Supported          |
-|---------| ------------------ |
-| 1.9.5   | :white_check_mark: |
-| < 1.1.0 | :x:                |
+| Version | Supported |
+| ------- | --------- |
+| Latest release | :white_check_mark: |
+| Older releases | :x: |
 
 ## Reporting a Vulnerability
 
-We take the security of this tool seriously. If you find a vulnerability, please report it by opening an issue on GitHub. 
+Report suspected vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/lenny-ts/league_profile_tool/security/advisories/new). Use [public issues](https://github.com/lenny-ts/league_profile_tool/issues) for ordinary bugs.
 
 We will acknowledge your report and provide a response as soon as possible.
