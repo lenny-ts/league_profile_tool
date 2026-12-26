@@ -152,6 +152,7 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
     const [selectedDirectSkin, setSelectedDirectSkin] = useState<SkinSearchEntry | null>(null);
     const [allSkinsLoaded, setAllSkinsLoaded] = useState(false);
     const skinCacheRef = useRef<Map<number, SkinEntry[]>>(new Map());
+    const skinRequestIdRef = useRef(0);
     const skinGridRef = useRef<HTMLDivElement>(null);
     const applySkinButtonRef = useRef<HTMLButtonElement>(null);
     const allSkinsRef = useRef<SkinSearchEntry[]>([]);
@@ -261,28 +262,36 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
 
     // Fetch skins for a specific champion (lazy, cached)
     const selectChampion = useCallback(async (champ: ChampionSummary) => {
+        const requestId = ++skinRequestIdRef.current;
         setSelectedChampion(champ);
         setSelectedSkin(null);
 
-        // Check cache first
         const cached = skinCacheRef.current.get(champ.id);
-        if (cached) {
-            setSkins(cached);
-            return;
-        }
+        setSkins(cached ?? []);
+        setLoadingSkins(!cached);
+        if (cached) return;
 
-        setLoadingSkins(true);
-        setSkins([]);
         try {
             const skinList = await fetchUnifiedChampSkins(champ);
+            if (requestId !== skinRequestIdRef.current) return;
             skinCacheRef.current.set(champ.id, skinList);
             setSkins(skinList);
         } catch (err) {
-            addLog(`Error loading skins: ${err}`);
+            if (requestId === skinRequestIdRef.current) {
+                addLog(`Error loading skins: ${err}`);
+            }
         } finally {
-            setLoadingSkins(false);
+            if (requestId === skinRequestIdRef.current) setLoadingSkins(false);
         }
     }, [addLog, fetchUnifiedChampSkins]);
+
+    const clearChampionSelection = () => {
+        skinRequestIdRef.current++;
+        setSelectedChampion(null);
+        setSelectedSkin(null);
+        setSkins([]);
+        setLoadingSkins(false);
+    };
 
     // Scroll skin grid to top when champion changes
     useEffect(() => {
@@ -594,7 +603,7 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
                             <button type="button"
                                 className="ghost-btn"
-                                onClick={() => { setSelectedChampion(null); setSkins([]); setSelectedSkin(null); }}
+                                onClick={clearChampionSelection}
                                 style={{ padding: '6px 12px', fontSize: '0.72rem' }}
                             >
                                 ← BACK
