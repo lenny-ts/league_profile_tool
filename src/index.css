@@ -2062,3 +2062,31 @@ input:checked+.slider:before {
     padding: 0 10px;
   }
 }
+
+/* Reduced motion: animations jump to their last frame, so content that fades in still appears. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Loading indicators fade instead of spinning, so it is still clear that work is in progress. */
+  .spin,
+  .intel-spinner,
+  .refresh-icon-btn.loading,
+  .tool-action.loading svg {
+    animation: loadingFade 1.6s ease-in-out infinite !important;
+  }
+}
+
+@keyframes loadingFade {
+  50% {
+    opacity: 0.35;
+  }
+}
