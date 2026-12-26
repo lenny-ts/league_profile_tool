@@ -3,7 +3,7 @@ name: GitHub Pages
 on:
   push:
     branches: [ main ]
-    paths: [ 'docs/**', '.github/workflows/pages.yml' ]
+    paths: [ 'docs/**', 'scripts/check-site-media.mjs', 'package.json', 'package-lock.json', '.github/workflows/pages.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Check site media and interactions
+        run: |
+          npm ci
+          node scripts/check-site-media.mjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v6

@@ -10,6 +10,7 @@ vi.mock('@tauri-apps/api/core', () => ({
         if (cmd === 'get_lcu_credentials') {
             return Promise.resolve({ sessionId: 1234 });
         }
+        if (cmd === 'get_minimize_to_tray') return Promise.resolve(false);
         return Promise.resolve(null);
     }),
 }));
@@ -80,6 +81,25 @@ describe('App Component', () => {
         fireEvent.click(bioTabBtn);
 
         expect(await screen.findByRole('heading', { name: 'Profile Bio & Status' })).toBeDefined();
+    });
+
+    it('announces settings notifications without moving focus', async () => {
+        render(<App />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+        const minimize = screen.getByRole('switch', { name: 'Minimize to Tray', checked: false });
+        const alert = screen.getByRole('alert');
+        const autoLaunch = screen.getByRole('switch', { name: 'Auto-launch' });
+        fireEvent.click(autoLaunch);
+        await waitFor(() => expect(autoLaunch).toBeChecked());
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+        const invoke = vi.mocked(core.invoke);
+        invoke.mockRejectedValueOnce(new Error('Write failed'));
+        minimize.focus();
+        fireEvent.click(minimize);
+        await waitFor(() => expect(alert).toHaveTextContent('Could not save Minimize to Tray.'));
+        expect(minimize).toHaveFocus();
+        expect(minimize).not.toBeChecked();
     });
 
     it('should open Overview Cards as a separate tab', async () => {

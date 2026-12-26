@@ -54,16 +54,14 @@ const ChallengeLevelTab: React.FC<ChallengeLevelTabProps> = ({ lcu, showToast, a
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(false);
 
-    const applyChallengeData = useCallback((data: Record<string, unknown>) => {
+    const applyChallengeData = useCallback((data: Record<string, unknown>, levelSynced = false, pointsSynced = false) => {
         const level = String(data.overallChallengeLevel ?? data.challengeCrystalLevel ?? '').toUpperCase();
         const points = extractChallengePoints(data);
-        let levelSynced = false;
-        let pointsSynced = false;
-        if (CRYSTAL_TIERS.includes(level)) {
+        if (!levelSynced && CRYSTAL_TIERS.includes(level)) {
             setCrystalLevel(level);
             levelSynced = true;
         }
-        if (points !== null) {
+        if (!pointsSynced && points !== null) {
             setChallengePoints(points);
             pointsSynced = true;
         }
@@ -87,9 +85,7 @@ const ChallengeLevelTab: React.FC<ChallengeLevelTabProps> = ({ lcu, showToast, a
                 const chat = await lcuRequest('GET', '/lol-chat/v1/me') as { lol?: string | Record<string, unknown> } | null;
                 if (chat?.lol) {
                     const lol = typeof chat.lol === 'string' ? JSON.parse(chat.lol) as Record<string, unknown> : chat.lol;
-                    const fallback = applyChallengeData(lol);
-                    levelSynced ||= fallback.levelSynced;
-                    pointsSynced ||= fallback.pointsSynced;
+                    ({ levelSynced, pointsSynced } = applyChallengeData(lol, levelSynced, pointsSynced));
                 }
             }
 

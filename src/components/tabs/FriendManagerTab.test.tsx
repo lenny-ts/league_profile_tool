@@ -218,7 +218,10 @@ it('should ignore friends with invalid IDs', async () => {
         const review = screen.getByRole('region', { name: 'Review friend removal' });
         expect(within(review).getByText('Friend One#EUW')).toBeInTheDocument();
         expect(within(review).getByText('Friend Two#NA')).toBeInTheDocument();
-        fireEvent.click(within(review).getByRole('button', { name: 'Cancel' }));
+        const cancel = within(review).getByRole('button', { name: 'Cancel' });
+        expect(cancel).toHaveFocus();
+        fireEvent.click(cancel);
+        expect(deleteBtn).toHaveFocus();
         expect(mockLcuRequest).toHaveBeenCalledTimes(1);
 
         fireEvent.click(deleteBtn);

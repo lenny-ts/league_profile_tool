@@ -143,9 +143,9 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
     const [skins, setSkins] = useState<SkinEntry[]>([]);
     const [selectedSkin, setSelectedSkin] = useState<SkinEntry | null>(null);
     const [currentBgId, setCurrentBgId] = useState<number | null>(null);
-    const [loadingChamps, setLoadingChamps] = useState(false);
+    const [catalogStatus, setCatalogStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
     const [loadingSkins, setLoadingSkins] = useState(false);
-    const [champsLoaded, setChampsLoaded] = useState(false);
+    const champsLoaded = catalogStatus === 'loaded';
     const [skinQuery, setSkinQuery] = useState('');
     const [skinSuggestions, setSkinSuggestions] = useState<SkinSearchEntry[]>([]);
     const [showSuggestions, setShowSuggestions] = useState(false);
@@ -153,6 +153,7 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
     const [allSkinsLoaded, setAllSkinsLoaded] = useState(false);
     const skinCacheRef = useRef<Map<number, SkinEntry[]>>(new Map());
     const skinRequestIdRef = useRef(0);
+    const catalogLoadingRef = useRef(false);
     const skinGridRef = useRef<HTMLDivElement>(null);
     const applySkinButtonRef = useRef<HTMLButtonElement>(null);
     const allSkinsRef = useRef<SkinSearchEntry[]>([]);
@@ -173,28 +174,33 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
 
     // Fetch champion list only (single request, instant)
     const fetchChampions = useCallback(async () => {
-        if (champsLoaded || loadingChamps) return;
-        setLoadingChamps(true);
+        if (catalogLoadingRef.current) return;
+        catalogLoadingRef.current = true;
+        setCatalogStatus('loading');
         try {
             const res = await fetch(`${CDRAGON_BASE}/v1/champion-summary.json`);
             if (!res.ok) throw new Error('Failed to fetch champion list');
             const list: ChampionSummary[] = await res.json();
             const valid = groupChampionsByName(list.filter(c => c.id > 0 && c.id < 66600));
             setChampions(valid);
-            setChampsLoaded(true);
+            setCatalogStatus('loaded');
             addLog(`Loaded ${valid.length} champions.`);
         } catch (err) {
+            setCatalogStatus('error');
             addLog(`Error fetching champions: ${err}`);
             showToast('Failed to load champion list', 'error');
         } finally {
-            setLoadingChamps(false);
+            catalogLoadingRef.current = false;
         }
-    }, [champsLoaded, loadingChamps, addLog, showToast]);
+    }, [addLog, showToast]);
 
     useEffect(() => {
-        if (!champsLoaded && !loadingChamps) fetchChampions();
+        if (catalogStatus === 'idle') void fetchChampions();
+    }, [catalogStatus, fetchChampions]);
+
+    useEffect(() => {
         if (lcu) fetchCurrentBackground();
-    }, [champsLoaded, loadingChamps, fetchChampions, lcu, fetchCurrentBackground]);
+    }, [lcu, fetchCurrentBackground]);
 
     const fetchUnifiedChampSkins = useCallback(async (champ: ChampionSummary): Promise<SkinEntry[]> => {
         const idsToFetch = champ.allIds && champ.allIds.length > 0 ? champ.allIds : [champ.id];
@@ -676,14 +682,21 @@ const BackgroundTab: React.FC<BackgroundTabProps> = ({ lcu, showToast, addLog, l
                             />
                         </div>
 
-                        {loadingChamps && (
+                        {catalogStatus === 'loading' && (
                             <div style={{ textAlign: 'center', padding: '40px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                                 <Loader2 className="intel-spinner" size={28} style={{ color: 'var(--hextech-gold)', marginBottom: '10px' }} />
                                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', margin: 0 }}>Loading champions...</p>
                             </div>
                         )}
 
-                        {!loadingChamps && champsLoaded && (
+                        {catalogStatus === 'error' && (
+                            <div>
+                                <p>Could not load the champion list.</p>
+                                <button type="button" className="ghost-btn" onClick={fetchChampions}>Retry</button>
+                            </div>
+                        )}
+
+                        {champsLoaded && (
                             <div className="bg-champ-grid" style={{ flex: 1, minHeight: 0 }}>
                                 {filteredChampions.map(champ => (
                                     <button

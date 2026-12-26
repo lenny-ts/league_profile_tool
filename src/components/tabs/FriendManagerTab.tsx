@@ -40,6 +40,18 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
     const [review, setReview] = useState<{ targets: Friend[]; version: number } | null>(null);
     const [removalResults, setRemovalResults] = useState<RemovalResult[]>([]);
     const fetchVersion = useRef(0);
+    const deleteButtonRef = useRef<HTMLButtonElement>(null);
+    const cancelButtonRef = useRef<HTMLButtonElement>(null);
+    const restoreReviewFocus = useRef(false);
+
+    useEffect(() => {
+        if (review) {
+            cancelButtonRef.current?.focus();
+        } else if (restoreReviewFocus.current) {
+            restoreReviewFocus.current = false;
+            deleteButtonRef.current?.focus();
+        }
+    }, [review]);
 
     const fetchFriends = useCallback(async () => {
         if (!lcu) return;
@@ -214,6 +226,7 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                             cursor: selected.size > 0 ? 'pointer' : 'not-allowed'
                         }}
                         disabled={!lcu || selected.size === 0 || loading || fetching || !!review}
+                        ref={deleteButtonRef}
                         onClick={reviewSelected}
                     >
                         <Trash2 size={16} /> DELETE SELECTED
@@ -227,7 +240,10 @@ const FriendManagerTab: React.FC<FriendManagerTabProps> = ({ lcu, showToast, add
                         <ul style={{ maxHeight: '12rem', overflowY: 'auto' }}>
                             {review.targets.map(friend => <li key={friend.id}>{friendIdentity(friend)}</li>)}
                         </ul>
-                        <button type="button" className="ghost-btn" onClick={() => setReview(null)}>Cancel</button>
+                        <button type="button" className="ghost-btn" ref={cancelButtonRef} onClick={() => {
+                            restoreReviewFocus.current = true;
+                            setReview(null);
+                        }}>Cancel</button>
                         <button type="button" className="primary-btn" onClick={deleteSelected}>Confirm removal</button>
                     </section>
                 )}

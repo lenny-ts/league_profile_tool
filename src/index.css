@@ -763,11 +763,13 @@ option {
   border-radius: 50%;
 }
 
-input:checked+.slider {
+input:checked+.slider,
+[role="switch"][aria-checked="true"] .slider {
   background-color: var(--hextech-gold);
 }
 
-input:checked+.slider:before {
+input:checked+.slider:before,
+[role="switch"][aria-checked="true"] .slider:before {
   transform: translateX(20px);
   background-color: var(--league-blue-deep);
 }

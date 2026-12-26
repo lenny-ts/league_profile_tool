@@ -24,16 +24,28 @@ fn library_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn list_library_themes(app: tauri::AppHandle) -> Result<Vec<LibraryTheme>, String> {
-    let dir = library_dir(&app)?;
+    read_library_themes(&library_dir(&app)?)
+}
+
+fn read_library_themes(dir: &Path) -> Result<Vec<LibraryTheme>, String> {
     if !dir.exists() { return Ok(vec![]); }
     let mut themes = Vec::new();
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
-        let path = entry.map_err(|e| e.to_string())?.path();
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(err) => {
+                tauri_plugin_log::log::warn!("Could not read a theme directory entry: {err}");
+                continue;
+            }
+        };
         if path.extension().is_some_and(|ext| ext == "json") {
-            let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-            let theme: LibraryTheme = serde_json::from_str(&text)
-                .map_err(|e| format!("Cannot read {}: {}", path.display(), e))?;
-            themes.push(theme);
+            let theme = fs::read_to_string(&path)
+                .map_err(|err| err.to_string())
+                .and_then(|text| serde_json::from_str::<LibraryTheme>(&text).map_err(|err| err.to_string()));
+            match theme {
+                Ok(theme) => themes.push(theme),
+                Err(err) => tauri_plugin_log::log::warn!("Could not read theme {}: {err}", path.display()),
+            }
         }
     }
     themes.sort_by_key(|theme| theme.name.to_lowercase());
@@ -147,6 +159,21 @@ pub fn clear_client_theme(app: tauri::AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn skips_corrupt_themes_without_removing_them() {
+        let dir = std::env::temp_dir().join(format!("lpt-theme-library-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let corrupt = dir.join("broken.json");
+        fs::write(&corrupt, "{").unwrap();
+        fs::write(dir.join("valid.json"), r#"{"id":"valid","name":"Valid","css":"body {}"}"#).unwrap();
+
+        let themes = read_library_themes(&dir).unwrap();
+        assert_eq!(themes.len(), 1);
+        assert_eq!(themes[0].id, "valid");
+        assert_eq!(fs::read_to_string(corrupt).unwrap(), "{");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn validates_limits_and_replaces_configuration() {
         assert!(validate_css("body { color: red }").is_ok());

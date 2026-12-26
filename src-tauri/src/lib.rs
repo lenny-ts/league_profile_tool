@@ -40,27 +40,49 @@ impl AppSettings {
         }
     }
 
-    fn save_settings(&self, settings: &Settings) {
+    fn save_settings(&self, settings: &Settings) -> Result<(), String> {
         if let Some(parent) = self.config_path.parent() {
-            let _ = fs::create_dir_all(parent);
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        if let Ok(json) = serde_json::to_string_pretty(settings) {
-            let _ = fs::write(&self.config_path, json);
-        }
+        let json = serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?;
+        let temporary = self.config_path.with_extension("tmp");
+        fs::write(&temporary, json).map_err(|e| e.to_string())?;
+        fs::rename(temporary, &self.config_path).map_err(|e| e.to_string())
+    }
+
+    fn set_minimize_to_tray(&self, enabled: bool) -> Result<(), String> {
+        let mut minimize = self.minimize_to_tray.lock().map_err(|e| e.to_string())?;
+        self.save_settings(&Settings { minimize_to_tray: enabled })?;
+        *minimize = enabled;
+        Ok(())
     }
 }
 
 #[tauri::command]
-fn set_minimize_to_tray(state: tauri::State<AppSettings>, enabled: bool) {
-    if let Ok(mut minimize) = state.minimize_to_tray.lock() {
-        *minimize = enabled;
-    }
-    
-    // Save to config file
-    let settings = Settings {
-        minimize_to_tray: enabled,
+fn set_minimize_to_tray(state: tauri::State<AppSettings>, enabled: bool) -> Result<(), String> {
+    state.set_minimize_to_tray(enabled)
+}
+
+#[cfg(test)]
+#[test]
+fn tray_setting_changes_only_when_saved() {
+    let dir = std::env::temp_dir().join(format!("lpt-settings-test-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let state = AppSettings {
+        minimize_to_tray: Mutex::new(false),
+        config_path: dir.join("settings.json"),
+        presets_path: dir.join("presets.json"),
     };
-    state.save_settings(&settings);
+    state.set_minimize_to_tray(true).unwrap();
+    state.set_minimize_to_tray(false).unwrap();
+    assert!(!state.load_settings().minimize_to_tray);
+
+    // A directory in place of the temporary file causes a deterministic write failure.
+    fs::create_dir(state.config_path.with_extension("tmp")).unwrap();
+    assert!(state.set_minimize_to_tray(true).is_err());
+    assert!(!*state.minimize_to_tray.lock().unwrap());
+    assert!(!state.load_settings().minimize_to_tray);
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[tauri::command]
@@ -602,8 +624,11 @@ fn save_rank_config(
 #[tauri::command]
 fn open_pengu_plugins_folder(app: tauri::AppHandle) -> Result<String, String> {
     let plugins_dir = pengu::plugins_dir(&app)?;
-    
-    // Open the folder in explorer
+
+    if !plugins_dir.is_dir() {
+        return Err(format!("Plugin folder not found: {}", plugins_dir.display()));
+    }
+
     #[cfg(target_os = "windows")]
     {
         std::process::Command::new("explorer")
@@ -611,8 +636,23 @@ fn open_pengu_plugins_folder(app: tauri::AppHandle) -> Result<String, String> {
             .spawn()
             .map_err(|e| format!("Failed to open folder: {}", e))?;
     }
-    
-    Ok(format!("Opened: {}", plugins_dir.display()))
+
+    #[cfg(target_os = "macos")]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        app.opener()
+            .open_path(plugins_dir.to_string_lossy(), None::<&str>)
+            .map_err(|e| format!("Failed to open folder in Finder: {}", e))?;
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    {
+        Ok(format!("Opened: {}", plugins_dir.display()))
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        Err("Opening the plugin folder is not supported on this platform.".into())
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

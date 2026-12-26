@@ -208,6 +208,7 @@ function App() {
       addLog(`Minimize to tray ${newState ? 'enabled' : 'disabled'}.`);
     } catch (err) {
       addLog(`Failed to toggle minimize to tray: ${err}`);
+      showToast("Could not save Minimize to Tray.", "error");
     }
   };
 
@@ -314,11 +315,12 @@ function App() {
 
       </div>
 
-      {message.text && (
-        <div className={`toast ${message.type}`}>
-          {message.text}
-        </div>
-      )}
+      <div role="status" className={message.text && message.type !== 'error' ? `toast ${message.type}` : 'sr-only'}>
+        {message.type !== 'error' ? message.text : ''}
+      </div>
+      <div role="alert" className={message.text && message.type === 'error' ? 'toast error' : 'sr-only'}>
+        {message.type === 'error' ? message.text : ''}
+      </div>
     </div>
   );
 }

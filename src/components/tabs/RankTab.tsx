@@ -179,8 +179,12 @@ const RankTab: React.FC<RankTabProps> = ({ lcu, showToast, addLog, lcuRequest })
                     clashBannerLevel: Number(overviewCards.clashBannerLevel) || 1,
                     overviewEnabled,
                 });
-            } catch (e) {
-                // Plugin may not be installed — ignore silently
+            } catch (err) {
+                if (overviewEnabled) {
+                    showToast("Chat rank applied, but Profile Overview could not be saved.", "error");
+                    addLog(`Failed to save the Profile Overview rank override: ${err}`);
+                    return;
+                }
             }
 
             showToast("Rank Overrides Applied!", "success");

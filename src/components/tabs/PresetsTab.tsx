@@ -214,9 +214,9 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             localStorage.removeItem(SAVED_BIO_KEY);
             return true;
         }
-        localStorage.setItem(SAVED_BIO_KEY, bio);
         try {
             await invoke("update_bio", { sessionId, newBio: bio });
+            localStorage.setItem(SAVED_BIO_KEY, bio);
             return true;
         } catch (err) {
             addLog(`Failed to apply bio from preset: ${err}`);
@@ -229,9 +229,9 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             localStorage.removeItem(SAVED_AVAILABILITY_KEY);
             return true;
         }
-        localStorage.setItem(SAVED_AVAILABILITY_KEY, availability);
         try {
             await lcuRequest("PUT", "/lol-chat/v1/me", { availability });
+            localStorage.setItem(SAVED_AVAILABILITY_KEY, availability);
             return true;
         } catch (err) {
             addLog(`Failed to apply availability from preset: ${err}`);
@@ -244,20 +244,19 @@ const PresetsTab: React.FC<PresetsTabProps> = ({ lcu, showToast, addLog, lcuRequ
             localStorage.removeItem(SAVED_ICON_KEY);
             return true;
         }
-        localStorage.setItem(SAVED_ICON_KEY, iconId);
         try {
             await lcuRequest("PUT", "/lol-summoner/v1/current-summoner/icon", { profileIconId: Number.parseInt(iconId, 10) });
-            return true;
         } catch (err) {
             addLog(`Official icon update failed (${err}). Trying force method...`);
             try {
                 await lcuRequest("PUT", "/lol-chat/v1/me", { icon: Number.parseInt(iconId, 10) });
-                return true;
             } catch (forceErr) {
                 addLog(`Failed to apply icon from preset (Force): ${forceErr}`);
                 return false;
             }
         }
+        localStorage.setItem(SAVED_ICON_KEY, iconId);
+        return true;
     };
 
     const applyPresetBackground = async (backgroundId: string | null): Promise<boolean> => {
