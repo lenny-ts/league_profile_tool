@@ -7,6 +7,7 @@ import { AUTO_ENFORCE_CATEGORIES_KEY, SAVED_AUTO_ENFORCE_KEY, SAVED_ENFORCE_OFFL
 import { patchChatLol } from '../../utils/chatMe';
 import { applyWindowSizePreset, getSavedWindowSizePreset, WINDOW_SIZE_PRESETS, WindowSizePreset } from '../../utils/windowSize';
 import { AUTO_ENFORCE_CATEGORIES, AutoEnforceCategory, isAutoEnforceEnabled, readAutoEnforceCategories } from '../../utils/autoEnforceSettings';
+import { keepStoredLastFmKey, stripSecretsForExport } from '../../utils/settingsBackup';
 
 const MAX_STORAGE_VALUE_LENGTH = 10000;
 
@@ -271,7 +272,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         try {
             const data: Record<string, string | null> = {};
             ALL_SAVED_KEYS.forEach(key => { data[key] = localStorage.getItem(key); });
-            const json = JSON.stringify(data, null, 2);
+            const json = JSON.stringify(stripSecretsForExport(data), null, 2);
             const defaultName = `league-profile-settings-${new Date().toISOString().slice(0, 10)}.json`;
             const path = await save({
                 defaultPath: defaultName,
@@ -303,7 +304,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     if (data[key] === null) {
                         localStorage.removeItem(key);
                     } else {
-                        localStorage.setItem(key, sanitizeForStorage(data[key]));
+                        const value = keepStoredLastFmKey(key, data[key] ?? null, localStorage.getItem(key));
+                        localStorage.setItem(key, sanitizeForStorage(value));
                     }
                 }
             });

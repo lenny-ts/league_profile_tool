@@ -494,5 +494,92 @@ describe('SettingsTab', () => {
                 expect(mockInvoke).not.toHaveBeenCalled();
             });
         });
+
+        it('should leave the Last.fm API key out of the exported settings', async () => {
+            localStorage.setItem('music_bio_settings_v1', JSON.stringify({
+                enabled: true,
+                pollIntervalSec: 15,
+                template: 'Listening to {title}',
+                idleText: 'Idle',
+                lastfmUsername: 'tester',
+                lastfmApiKey: 'dummy-lastfm-key',
+            }));
+            mockSave.mockResolvedValue('/fake/export.json');
+            mockInvoke.mockResolvedValue(undefined);
+
+            render(<SettingsTab {...mockProps} showToast={vi.fn()} />);
+            fireEvent.click(screen.getByText('Export'));
+            await waitFor(() => {
+                expect(mockInvoke).toHaveBeenCalledWith(
+                    'save_logs_to_path',
+                    expect.objectContaining({ path: '/fake/export.json' })
+                );
+            });
+
+            const { content } = (mockInvoke.mock.calls[0] as unknown[])[1] as { content: string };
+            expect(content).not.toContain('dummy-lastfm-key');
+            const musicBio = JSON.parse(JSON.parse(content).music_bio_settings_v1);
+            expect(musicBio.lastfmUsername).toBe('tester');
+            expect(musicBio.enabled).toBe(true);
+            expect(musicBio).not.toHaveProperty('lastfmApiKey');
+        });
+    });
+
+    describe('import keeps the stored Last.fm API key', () => {
+        beforeEach(() => {
+            mockInvoke.mockReset();
+            mockOpen.mockReset();
+            localStorage.clear();
+        });
+
+        it('should keep the configured key when the imported backup has none', async () => {
+            localStorage.setItem('music_bio_settings_v1', JSON.stringify({
+                enabled: false,
+                pollIntervalSec: 15,
+                template: 'old-template',
+                idleText: 'Idle',
+                lastfmUsername: 'old-user',
+                lastfmApiKey: 'configured-key',
+            }));
+            mockOpen.mockResolvedValue('/fake/path.json');
+            mockInvoke.mockResolvedValue(JSON.stringify({
+                music_bio_settings_v1: JSON.stringify({
+                    enabled: true,
+                    pollIntervalSec: 30,
+                    template: 'new-template',
+                    idleText: 'Idle',
+                    lastfmUsername: 'new-user',
+                }),
+            }));
+
+            render(<SettingsTab {...mockProps} showToast={vi.fn()} />);
+            fireEvent.click(screen.getByText('Import'));
+            await waitFor(() => {
+                const stored = JSON.parse(localStorage.getItem('music_bio_settings_v1') || '{}');
+                expect(stored.lastfmUsername).toBe('new-user');
+                expect(stored.lastfmApiKey).toBe('configured-key');
+            });
+        });
+
+        it('should use the imported key when the backup includes one', async () => {
+            localStorage.setItem('music_bio_settings_v1', JSON.stringify({
+                lastfmUsername: 'old-user',
+                lastfmApiKey: 'configured-key',
+            }));
+            mockOpen.mockResolvedValue('/fake/path.json');
+            mockInvoke.mockResolvedValue(JSON.stringify({
+                music_bio_settings_v1: JSON.stringify({
+                    lastfmUsername: 'new-user',
+                    lastfmApiKey: 'imported-key',
+                }),
+            }));
+
+            render(<SettingsTab {...mockProps} showToast={vi.fn()} />);
+            fireEvent.click(screen.getByText('Import'));
+            await waitFor(() => {
+                const stored = JSON.parse(localStorage.getItem('music_bio_settings_v1') || '{}');
+                expect(stored.lastfmApiKey).toBe('imported-key');
+            });
+        });
     });
 });
